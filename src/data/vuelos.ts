@@ -164,3 +164,15 @@ export const VUELOS_FOTOS_TEMPORADA: Record<number, VuelosFotoTemporada> = {
   11: { etiqueta: "Noviembre", ...FOTO_MOMIJI },
   12: { etiqueta: "Diciembre", ...FOTO_MOMIJI },
 };
+
+/** Dominios a los que puede enlazar un texto para el cliente (los subdominios también valen). */
+export const VUELOS_DOMINIOS_PERMITIDOS = ["iberia.com", "viajajapon.com"] as const;
+
+/** Horario de atención en horas de Europe/Madrid. `null` = sin horario (se atiende a cualquier hora). */
+export const VUELOS_HORARIO: { inicio: number; fin: number } | null = null;
+
+/** Cuánto dura la oferta, tal como se escribe en la tarjeta («24 h»). `null` = no se dice. */
+export const VUELOS_VALIDEZ_OFERTA: string | null = null;
+
+/** Cómo se llama la casilla del código en iberia.com. `null` = texto genérico. */
+export const VUELOS_CAMPO_CODIGO_IBERIA: string | null = null;

@@ -1,0 +1,152 @@
+import { VUELOS_CAMPO_CODIGO_IBERIA, VUELOS_VALIDEZ_OFERTA, calcularEstimado, euros } from "@/data/vuelos";
+import { limpiarDeCliente } from "./filtro";
+import type { SolicitudFila } from "./tipos";
+
+/** Tarjeta de oferta que ve el cliente (se guarda como JSON en `mensajes.texto`). */
+export type MensajeOferta = {
+  ruta: string;
+  fechas: string;
+  personas: number;
+  total: number;
+  totalIberia: number | null;
+  ahorro: number | null;
+  porPersona: number;
+  instrucciones: string;
+  validez: string | null;
+};
+
+/** Tarjeta con el código que ve el cliente. */
+export type MensajeCodigo = { codigo: string; pasos: string[] };
+
+/** La solicitud no guarda la ruta: de momento el servicio es solo este vuelo. */
+export const RUTA_POR_DEFECTO = "Madrid – Tokio directo";
+
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MESES_LARGOS = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+function partes(f: string): { d: number; m: number } {
+  const [, m, d] = f.slice(0, 10).split("-").map(Number);
+  return { d, m: m - 1 };
+}
+
+/** "2026-12-06", "2026-12-14" → "6 – 14 dic" */
+export function fechasCortas(ida: string, vuelta: string): string {
+  const a = partes(ida);
+  const b = partes(vuelta);
+  return a.m === b.m ? `${a.d} – ${b.d} ${MESES_CORTOS[b.m]}` : `${a.d} ${MESES_CORTOS[a.m]} – ${b.d} ${MESES_CORTOS[b.m]}`;
+}
+
+/** "2026-12-06", "2026-12-14" → "del 6 al 14 de diciembre" */
+export function fechasLargas(ida: string, vuelta: string): string {
+  const a = partes(ida);
+  const b = partes(vuelta);
+  return a.m === b.m
+    ? `del ${a.d} al ${b.d} de ${MESES_LARGOS[b.m]}`
+    : `del ${a.d} de ${MESES_LARGOS[a.m]} al ${b.d} de ${MESES_LARGOS[b.m]}`;
+}
+
+function personas(n: number): string {
+  return `${n} ${n === 1 ? "persona" : "personas"}`;
+}
+
+function diaCorto(iso: string): string {
+  const { d, m } = partes(iso);
+  return `${d} ${MESES_CORTOS[m]}`;
+}
+
+// ---------- Textos para el grupo del colaborador: sin nombre, contacto ni identificadores ----------
+
+export function textoSolicitudGrupo(s: SolicitudFila): string {
+  const lineas = [`Nueva solicitud n.º ${s.id}`, `${RUTA_POR_DEFECTO} · ${fechasCortas(s.ida, s.vuelta)} · ${personas(s.personas)}`];
+  if (s.precio_iberia !== null) {
+    lineas.push(`Iberia visto: ${euros(s.precio_iberia)} por persona (${diaCorto(s.creado)})`);
+    const e = calcularEstimado(String(s.precio_iberia), 1);
+    if (e) lineas.push(`Mostrado al cliente: ≈ ${euros(e.total)} por persona`);
+  }
+  return lineas.join("\n");
+}
+
+export function textoPreguntaGrupo(s: SolicitudFila, texto: string): string {
+  return `n.º ${s.id}: el cliente pregunta\n${limpiarDeCliente(texto, s.nombre)}`;
+}
+
+export function textoPagoGrupo(s: SolicitudFila): string {
+  return `n.º ${s.id}: el cliente dice que ha pagado`;
+}
+
+export function textoEsperaGrupo(s: SolicitudFila, minutos = 15): string {
+  return `n.º ${s.id} lleva ${minutos} min sin respuesta. Al cliente le he dicho que lo estamos mirando.`;
+}
+
+// ---------- Textos para el cliente: siempre «el equipo de ViajaJapón» ----------
+
+export const TEXTOS_CLIENTE = {
+  recibido: (s: SolicitudFila) =>
+    `Gracias, ${s.nombre}. Ya lo estamos mirando: en unos minutos te escribimos aquí con el precio final para ${personas(s.personas)}.`,
+  mirando: "Seguimos con ello: en cuanto tengamos el precio final te escribimos aquí.",
+  sinPlazas:
+    "Hemos mirado esas fechas y ahora mismo no podemos mejorarte el precio. Si quieres, prueba con otras fechas y lo volvemos a mirar.",
+  noLlega:
+    "Todavía no nos consta el pago. Comprueba que lo has hecho tal como indica la oferta y mándanos el justificante otra vez.",
+  pagoRecibido: (s: SolicitudFila) => `Recibido, ${s.nombre}. Lo comprobamos y te mandamos el código aquí.`,
+  /** `apertura` ya viene escrita en español («mañana a las 9:00»); darle formato es cosa de quien llama. */
+  fueraDeHorario: (apertura: string) => `Ahora mismo estamos fuera de horario. Te respondemos ${apertura}.`,
+};
+
+export function ofertaCliente(s: SolicitudFila, o: { porPersona: number; instrucciones: string; ruta?: string }): MensajeOferta {
+  const total = Math.round(o.porPersona * s.personas);
+  const totalIberia = s.precio_iberia === null ? null : s.precio_iberia * s.personas;
+  return {
+    ruta: o.ruta ?? RUTA_POR_DEFECTO,
+    fechas: fechasCortas(s.ida, s.vuelta),
+    personas: s.personas,
+    total,
+    totalIberia,
+    ahorro: totalIberia === null ? null : totalIberia - total,
+    porPersona: o.porPersona,
+    instrucciones: o.instrucciones,
+    validez: VUELOS_VALIDEZ_OFERTA,
+  };
+}
+
+export function codigoCliente(s: SolicitudFila, codigo: string): MensajeCodigo {
+  return {
+    codigo,
+    pasos: [
+      `Busca en iberia.com el vuelo ${fechasLargas(s.ida, s.vuelta)}.`,
+      VUELOS_CAMPO_CODIGO_IBERIA
+        ? `Al pagar, mete el código en ${VUELOS_CAMPO_CODIGO_IBERIA}.`
+        : "Al pagar en iberia.com, mete el código en la casilla de código promocional o descuento.",
+      "Paga el vuelo a tu nombre. ¡Buen viaje!",
+    ],
+  };
+}
+
+/** Misma tarjeta en texto plano, para quien sigue la conversación por Telegram. */
+export function ofertaComoTexto(m: MensajeOferta): string {
+  const lineas = [
+    m.validez ? `Tu oferta · válida ${m.validez}` : "Tu oferta",
+    `${m.ruta} · ${m.fechas} · ${personas(m.personas)}`,
+    m.totalIberia === null ? `Total: ${euros(m.total)}` : `Total: ${euros(m.total)} (Iberia ${euros(m.totalIberia)})`,
+  ];
+  if (m.ahorro !== null && m.ahorro > 0) lineas.push(`Ahorras ${euros(m.ahorro)}`);
+  lineas.push(`Cómo pagar: ${m.instrucciones}`);
+  return lineas.join("\n");
+}
+
+export function codigoComoTexto(m: MensajeCodigo): string {
+  return [`Pago confirmado. Tu código de descuento: ${m.codigo}`, ...m.pasos.map((p, i) => `${i + 1}. ${p}`)].join("\n");
+}
