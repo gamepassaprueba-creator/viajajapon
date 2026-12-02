@@ -59,7 +59,61 @@ describe("revisarParaCliente", () => {
   });
 });
 
+describe("revisarParaCliente: casos de la revisión", () => {
+  it("un IBAN no se come el teléfono que lo sigue", () => {
+    expect(motivos("ES91 2100 0418 4502 0005 1332 612 345 678")).toContain("telefono");
+    expect(motivos("ES91 2100 0418 4502 0005 1332 612345678")).toContain("telefono");
+    expect(motivos("ES9121000418450200051332 612345678")).toContain("telefono");
+    expect(revisarParaCliente("ES91 2100 0418 4502 0005 1332").ok).toBe(true);
+  });
+  it("porcentaje en formas raras", () => {
+    for (const t of ["５％", "5 ％", "cinco por cien", "5 por 100", "10 por-ciento", "un 5 por ciento"]) {
+      expect(motivos(t), t).toContain("porcentaje");
+    }
+  });
+  it("cifras de ancho completo cuentan como cifras", () => {
+    expect(motivos("６１２３４５６７８")).toContain("telefono");
+  });
+  it("cualquier dominio con punto es un enlace salvo los permitidos", () => {
+    expect(motivos("foo.travel/x")).toContain("enlace");
+    expect(motivos("mira foo.travel")).toContain("enlace");
+    expect(motivos("T.ME/x")).toContain("enlace");
+    expect(motivos("iberia.es")).toContain("enlace");
+    expect(revisarParaCliente("www.iberia.com").ok).toBe(true);
+    expect(revisarParaCliente("Busca en iberia.com el vuelo.").ok).toBe(true);
+  });
+  it("no explota con la copia habitual", () => {
+    for (const t of [
+      "n.º 12",
+      "Lo hemos pagado.Gracias",
+      "Total 1.607 € y 6.12",
+      "Al pagar en iberia.com, mete el código en la casilla de código promocional o descuento.",
+      "Paga el vuelo a tu nombre. ¡Buen viaje!",
+    ]) {
+      expect(revisarParaCliente(t).ok, t).toBe(true);
+    }
+  });
+});
+
 describe("limpiarDeCliente", () => {
+  it("oculta enlaces y dominios", () => {
+    expect(limpiarDeCliente("mi telegram es t.me/laura_g", "Pepe")).toBe("mi telegram es [oculto]");
+    for (const l of ["t.me/laura", "wa.me/34612345678", "instagram.com/laura", "https://www.iberia.com/es/"]) {
+      expect(limpiarDeCliente(`mira ${l} ok`, "Pepe"), l).toBe("mira [oculto] ok");
+    }
+  });
+  it("un IBAN y el teléfono pegado se ocultan los dos", () => {
+    const r = limpiarDeCliente("ES91 2100 0418 4502 0005 1332 612345678", "Pepe");
+    expect(r).not.toMatch(/\d{4}|612345678/);
+  });
+  it("oculta todas las palabras del nombre, sin mirar acentos ni mayúsculas", () => {
+    expect(limpiarDeCliente("Soy maria jose, o Mª José", "María José")).not.toMatch(/maria|jos[eé]/i);
+    const r = limpiarDeCliente("Me llaman Mari o Ana", "Ana (Mari)");
+    expect(r).toBe("Me llaman [oculto] o [oculto]");
+  });
+  it("normaliza antes de limpiar", () => {
+    expect(limpiarDeCliente("llámame al ６１２３４５６７８", "Pepe")).not.toMatch(/[0-9６-９]{6}/);
+  });
   it("quita nombre, teléfono y correo", () => {
     const r = limpiarDeCliente("Soy Laura, mi móvil 612345678 y laura@x.es", "Laura");
     expect(r).not.toMatch(/Laura|612345678|laura@x\.es/i);

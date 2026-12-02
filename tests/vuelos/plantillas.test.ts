@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { revisarParaCliente } from "@/lib/vuelos/filtro";
 import {
   TEXTOS_CLIENTE,
@@ -29,7 +29,7 @@ function sol(p: Partial<SolicitudFila> = {}): SolicitudFila {
     instrucciones: null,
     codigo: null,
     telegram_chat: "99887766",
-    ip_hash: "abc",
+    ip_hash: "h4shX9",
     avisado_espera: 0,
     esperando_desde: null,
     creado: "2026-12-01T10:00:00Z",
@@ -40,26 +40,9 @@ function sol(p: Partial<SolicitudFila> = {}): SolicitudFila {
 
 const INSTR = "Transferencia a ES91 2100 0418 4502 0005 1332, concepto VJ12";
 
-function textosCliente(s: SolicitudFila): string[] {
-  const o = ofertaCliente(s, { porPersona: 803.5, instrucciones: INSTR });
-  const c = codigoCliente(s, "ab-1234");
-  return [
-    TEXTOS_CLIENTE.recibido(s),
-    TEXTOS_CLIENTE.mirando,
-    TEXTOS_CLIENTE.sinPlazas,
-    TEXTOS_CLIENTE.noLlega,
-    TEXTOS_CLIENTE.pagoRecibido(s),
-    TEXTOS_CLIENTE.fueraDeHorario("mañana a las 9:00"),
-    ofertaComoTexto(o),
-    codigoComoTexto(c),
-    JSON.stringify(o),
-    JSON.stringify(c),
-  ];
-}
-
 describe("plantillas del grupo", () => {
   it("textoSolicitudGrupo sigue el lienzo", () => {
-    const t = textoSolicitudGrupo(sol());
+    const t = textoSolicitudGrupo(sol(), "2026-12-01");
     expect(t).toContain("n.º 12");
     expect(t).toContain("6 – 14 dic");
     expect(t).toContain("2 personas");
@@ -68,30 +51,26 @@ describe("plantillas del grupo", () => {
     expect(t).toContain("Madrid – Tokio directo");
   });
   it("singular y sin precio de Iberia", () => {
-    const t = textoSolicitudGrupo(sol({ personas: 1, precio_iberia: null }));
+    const t = textoSolicitudGrupo(sol({ personas: 1, precio_iberia: null }), "2026-12-01");
     expect(t).toContain("1 persona");
     expect(t).not.toContain("2 personas");
     expect(t).not.toContain("Iberia visto");
   });
-  it("ninguna plantilla de grupo lleva nombre, chat ni hash", () => {
-    const s = sol();
-    const textos = [
-      textoSolicitudGrupo(s),
-      textoPreguntaGrupo(s, "Soy Laura, ¿hay maleta incluida? Mi correo laura@x.es y 612345678"),
-      textoPagoGrupo(s),
-      textoEsperaGrupo(s),
-    ];
-    for (const t of textos) {
-      expect(t).not.toContain("Laura");
-      expect(t).not.toContain("99887766");
-      expect(t).not.toContain("abc");
-      expect(t).not.toContain("laura@x.es");
-      expect(t).not.toContain("612345678");
-    }
-    expect(textos[1]).toContain("n.º 12");
-    expect(textos[1]).toContain("¿hay maleta incluida?");
-    expect(textos[2]).toBe("n.º 12: el cliente dice que ha pagado");
+  it("la fecha es el día en que se vio el precio, no la de la solicitud", () => {
+    const s = sol({ creado: "2026-12-05T10:00:00Z" });
+    const t = textoSolicitudGrupo(s, "2026-12-01");
+    expect(t).toContain("Iberia visto: 846 € por persona (1 dic)");
+    expect(t).not.toContain("5 dic");
+  });
+  it("sin fecha de visto no se pone ninguna", () => {
+    const t = textoSolicitudGrupo(sol({ creado: "2026-12-05T10:00:00Z" }), null);
+    expect(t).toContain("Iberia visto: 846 € por persona");
+    expect(t).not.toMatch(/\(|5 dic/);
+  });
+  it("textoEsperaGrupo y textoPagoGrupo", () => {
+    expect(textoPagoGrupo(sol())).toBe("n.º 12: el cliente dice que ha pagado");
     expect(textoEsperaGrupo(sol({ id: 13 }), 15)).toBe("n.º 13 lleva 15 min sin respuesta. Al cliente le he dicho que lo estamos mirando.");
+    expect(textoPreguntaGrupo(sol(), "¿hay maleta incluida?")).toContain("¿hay maleta incluida?");
   });
 });
 
@@ -136,18 +115,114 @@ describe("plantillas del cliente", () => {
     );
     expect(TEXTOS_CLIENTE.pagoRecibido(sol())).toBe("Recibido, Laura. Lo comprobamos y te mandamos el código aquí.");
   });
-  it("ningún texto del cliente nombra al colaborador, grupo, % ni comisión", () => {
+});
+
+// ---- Barrido de TODO lo que exporta plantillas.ts ----
+
+/** Exportaciones que no son textos: no se barren, pero hay que decirlo aquí. */
+const EXCLUIDAS: Record<string, string> = {
+  fechasCortas: "ayudante de formato de fechas",
+  fechasLargas: "ayudante de formato de fechas",
+  RUTA_POR_DEFECTO: "constante de ruta; sale dentro de la solicitud de grupo y de la oferta, que sí se barren",
+};
+
+const PREGUNTA = "Soy Laura, ¿hay maleta? Mi chat 99887766";
+const ARGS_GRUPO: Record<string, (s: SolicitudFila) => unknown[]> = {
+  textoSolicitudGrupo: (s) => [s, "2026-12-01"],
+  textoPreguntaGrupo: (s) => [s, PREGUNTA],
+  textoPagoGrupo: (s) => [s],
+  textoEsperaGrupo: (s) => [s, 15],
+};
+
+type Plantillas = typeof import("@/lib/vuelos/plantillas");
+
+/** Recorre Object.entries del módulo y clasifica cada export por nombre; falla si alguno no encaja. */
+function barrer(M: Plantillas, s: SolicitudFila) {
+  const grupo: string[] = [];
+  const cliente: string[] = [];
+  const sinClasificar: string[] = [];
+  const oferta = M.ofertaCliente(s, { porPersona: 803.5, instrucciones: "Transferencia a ES91 2100 0418 4502 0005 1332, concepto VJ12" });
+  const codigo = M.codigoCliente(s, "AB-1234");
+  for (const [nombre, valor] of Object.entries(M)) {
+    if (nombre in EXCLUIDAS) continue;
+    if (/^texto.+Grupo$/.test(nombre) && typeof valor === "function") {
+      const args = ARGS_GRUPO[nombre];
+      if (!args) {
+        sinClasificar.push(`${nombre} (sin argumentos de prueba)`);
+        continue;
+      }
+      grupo.push((valor as (...a: unknown[]) => string)(...args(s)));
+    } else if (nombre === "TEXTOS_CLIENTE") {
+      for (const [k, v] of Object.entries(valor as Record<string, unknown>)) {
+        if (typeof v === "string") cliente.push(v);
+        else if (typeof v === "function") cliente.push((v as (a: unknown) => string)(k === "fueraDeHorario" ? "mañana a las 9:00" : s));
+        else sinClasificar.push(`TEXTOS_CLIENTE.${k}`);
+      }
+    } else if (nombre === "ofertaCliente") cliente.push(JSON.stringify(oferta));
+    else if (nombre === "codigoCliente") cliente.push(JSON.stringify(codigo));
+    else if (nombre === "ofertaComoTexto") cliente.push((valor as typeof M.ofertaComoTexto)(oferta));
+    else if (nombre === "codigoComoTexto") cliente.push((valor as typeof M.codigoComoTexto)(codigo));
+    else sinClasificar.push(nombre);
+  }
+  return { grupo, cliente, sinClasificar };
+}
+
+async function cargar(valores: Record<string, unknown>): Promise<Plantillas> {
+  vi.resetModules();
+  vi.doMock("@/data/vuelos", async () => ({ ...(await vi.importActual<object>("@/data/vuelos")), ...valores }));
+  return import("@/lib/vuelos/plantillas");
+}
+
+afterEach(() => {
+  vi.doUnmock("@/data/vuelos");
+  vi.resetModules();
+});
+
+const VARIANTES: Record<string, Record<string, unknown>> = {
+  "con los datos pendientes (null)": {},
+  "con validez y casilla del código rellenadas": {
+    VUELOS_VALIDEZ_OFERTA: "24 h",
+    VUELOS_CAMPO_CODIGO_IBERIA: "la casilla «Código promocional»",
+  },
+};
+
+describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, valores) => {
+  it("todo export está clasificado o excluido a propósito", async () => {
+    const M = await cargar(valores);
+    const { grupo, cliente, sinClasificar } = barrer(M, sol());
+    expect(sinClasificar).toEqual([]);
+    expect(grupo.length).toBe(4);
+    expect(cliente.length).toBe(10);
+  });
+  it("ningún texto del grupo lleva nombre, chat ni hash", async () => {
+    const M = await cargar(valores);
+    for (const t of barrer(M, sol()).grupo) {
+      expect(t).not.toContain("Laura");
+      expect(t).not.toContain("99887766");
+      expect(t).not.toContain("h4shX9");
+    }
+  });
+  it("ningún texto del cliente nombra al colaborador, grupo, % ni comisión", async () => {
+    const M = await cargar(valores);
     for (const s of [sol(), sol({ personas: 1, precio_iberia: null })]) {
-      for (const t of textosCliente(s)) {
+      for (const t of barrer(M, s).cliente) {
         expect(t).not.toMatch(/%|boletox|boletox25|grupo|comisi[oó]n/i);
       }
     }
   });
-  it("los textos para Telegram pasan el filtro", () => {
-    const s = sol();
-    for (const t of textosCliente(s).slice(0, 8)) {
+  it("los textos del cliente pasan el filtro de seguridad", async () => {
+    const M = await cargar(valores);
+    for (const t of barrer(M, sol()).cliente) {
       const r = revisarParaCliente(t);
       expect(r.ok, t).toBe(true);
     }
+  });
+  it("con validez y casilla el texto lo refleja", async () => {
+    const M = await cargar(valores);
+    const o = M.ofertaCliente(sol(), { porPersona: 800, instrucciones: "x" });
+    expect(o.validez).toBe(valores.VUELOS_VALIDEZ_OFERTA ?? null);
+    const pasos = M.codigoCliente(sol(), "AB-1234").pasos.join(" ");
+    if (valores.VUELOS_CAMPO_CODIGO_IBERIA) expect(pasos).toContain("Código promocional");
+    else expect(pasos).toContain("casilla de código promocional o descuento");
   });
 });

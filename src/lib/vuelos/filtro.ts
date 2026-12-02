@@ -6,28 +6,50 @@ const OCULTO = "[oculto]";
 
 const RE_CORREO = /[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+/gu;
 const RE_USUARIO = /(?<![\p{L}\d_@.])@[A-Za-z0-9_]{3,}/gu;
-// IBAN: país + 2 dígitos + 3 a 7 grupos de 4, con un último grupo corto opcional.
-const RE_IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
 const RE_FECHA_ISO = /\b\d{4}-\d{2}-\d{2}\b/g;
 // Tramo de dígitos con espacios, puntos o guiones, con prefijo opcional. Se cuentan los dígitos después.
 const RE_TELEFONO = /(?<![\p{L}\d])\+?\d[\d .\-]{5,}\d(?![\p{L}\d])/gu;
-const TLDS =
-  "com|es|net|org|me|io|app|link|ly|gl|co|eu|jp|xyz|info|to|cc|tv|ai|dev|page|site|online|store|biz|us|uk|fr|de|it|pt|mx|ar|cl|ch|nl|be|ie|ru|cn|in|gg|sh|ws|click|top|live|shop|tech";
-const RE_ENLACE = new RegExp(
-  `(?<![\\p{L}\\d@.-])(?:https?:\\/\\/|www\\.)?(?:[a-z0-9-]+\\.)+(?:${TLDS})(?![\\p{L}\\d-])(?:[/?#:][^\\s]*)?`,
-  "giu",
-);
+// Cualquier `etiqueta.etiqueta` cuya última etiqueta tenga 2 o más letras, con o sin esquema y ruta.
+// Para revisar solo cuenta si la última etiqueta va toda en minúsculas o toda en mayúsculas
+// (así «pagado.Gracias», sin espacio tras el punto, no se toma por un enlace).
+const RE_ENLACE = /(?<![\p{L}\d@.-])(?:https?:\/\/|www\.)?(?:[\p{L}\d-]+\.)+\p{L}{2,}(?![\p{L}\d-])(?:[/?#:][^\s]*)?/gu;
+
+/** Longitud (sin espacios) del IBAN de cada país habitual. Un IBAN solo se quita si mide justo esto. */
+const LONGITUD_IBAN: Record<string, number> = {
+  ES: 24, FR: 27, DE: 22, IT: 27, PT: 25, GB: 22, NL: 18, BE: 16, IE: 22, LU: 20, AT: 20, CH: 21, MT: 31, PL: 28,
+  SE: 24, DK: 18, FI: 18, GR: 27, CY: 28, LT: 20, LV: 21, EE: 20, SK: 24, SI: 19, HR: 21, CZ: 24, HU: 28, RO: 24, BG: 22,
+};
+
+/** Sustituye los IBAN de longitud exacta por `por`; no se come lo que venga detrás (un teléfono pegado). */
+function sustituirIban(t: string, por: string): string {
+  const re = /(?<![\p{L}\d])([A-Z]{2})\d{2}/gu;
+  let salida = "";
+  let desde = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) {
+    const largo = LONGITUD_IBAN[m[1]];
+    if (!largo || m.index < desde) continue;
+    let cuenta = 0;
+    let i = m.index;
+    while (i < t.length && cuenta < largo) {
+      if (/[A-Z0-9]/.test(t[i])) cuenta++;
+      else if (!(t[i] === " " && /[A-Z0-9]/.test(t[i + 1] ?? ""))) break;
+      i++;
+    }
+    if (cuenta !== largo || /[A-Za-z0-9]/.test(t[i] ?? "")) continue;
+    salida += t.slice(desde, m.index) + por;
+    desde = i;
+    re.lastIndex = i;
+  }
+  return salida + t.slice(desde);
+}
 
 function digitos(t: string): number {
   return t.replace(/\D/g, "").length;
 }
 
-function quitarIban(t: string): string {
-  return t.replace(RE_IBAN, " ");
-}
-
 function hayTelefono(t: string): boolean {
-  const limpio = quitarIban(t).replace(RE_FECHA_ISO, " ");
+  const limpio = sustituirIban(t, " ").replace(RE_FECHA_ISO, " ");
   for (const m of limpio.matchAll(RE_TELEFONO)) {
     if (digitos(m[0]) >= 7) return true;
   }
@@ -42,35 +64,46 @@ function dominioPermitido(host: string): boolean {
 function hayEnlaceNoPermitido(t: string): boolean {
   for (const m of t.matchAll(RE_ENLACE)) {
     const host = m[0].replace(/^https?:\/\//i, "").split(/[/?#:]/)[0];
-    if (!dominioPermitido(host)) return true;
+    const ultima = host.split(".").pop() ?? "";
+    const claro = /^(?:https?:\/\/|www\.)/i.test(m[0]) || /[/?#]/.test(m[0]) || ultima === ultima.toLowerCase() || ultima === ultima.toUpperCase();
+    if (claro && !dominioPermitido(host)) return true;
   }
   return false;
 }
 
 /** Comprueba un texto que va al cliente: sin porcentajes, teléfonos, correos, usuarios ni enlaces ajenos. */
-export function revisarParaCliente(texto: string): { ok: true; texto: string } | { ok: false; motivos: Motivo[] } {
+export function revisarParaCliente(original: string): { ok: true; texto: string } | { ok: false; motivos: Motivo[] } {
+  const texto = original.normalize("NFKC");
   const motivos: Motivo[] = [];
   const sinCorreos = texto.replace(RE_CORREO, " ");
-  if (/%|\bpor\s?ciento\b/i.test(texto)) motivos.push("porcentaje");
+  if (/%|\bpor\s*[- ]?\s*(?:cien|ciento|100)\b/i.test(texto)) motivos.push("porcentaje");
   if (hayTelefono(texto)) motivos.push("telefono");
   if (sinCorreos !== texto) motivos.push("correo");
   if (new RegExp(RE_USUARIO.source, "u").test(sinCorreos)) motivos.push("usuario");
   if (hayEnlaceNoPermitido(sinCorreos)) motivos.push("enlace");
-  return motivos.length ? { ok: false, motivos } : { ok: true, texto };
+  return motivos.length ? { ok: false, motivos } : { ok: true, texto: original };
 }
 
-function escapar(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const VARIANTES: Record<string, string> = { a: "aàáâäã", e: "eèéêë", i: "iìíîï", o: "oòóôöõ", u: "uùúûü", n: "nñ", c: "cç" };
+
+/** Palabra → patrón que ignora mayúsculas y acentos. */
+function patronPalabra(palabra: string): string {
+  const base = palabra.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return [...base].map((c) => (VARIANTES[c] ? `[${VARIANTES[c]}]` : c)).join(""); // solo letras: no hace falta escapar
 }
 
-/** Quita del texto de un cliente su nombre de pila, teléfonos, correos y @usuarios antes de enseñarlo al colaborador. */
-export function limpiarDeCliente(texto: string, nombre: string): string {
-  let t = texto.replace(RE_CORREO, OCULTO).replace(RE_USUARIO, OCULTO);
-  t = quitarIban(t); // un IBAN no es un teléfono, pero tampoco hace falta dejarlo: se oculta con los demás datos
+/**
+ * Quita del texto de un cliente su nombre (cada palabra de 3 letras o más), teléfonos, correos, enlaces,
+ * IBAN y @usuarios antes de enseñarlo al colaborador.
+ */
+export function limpiarDeCliente(original: string, nombre: string): string {
+  let t = original.normalize("NFKC").replace(RE_CORREO, OCULTO);
+  t = t.replace(RE_ENLACE, OCULTO).replace(RE_USUARIO, OCULTO);
+  t = sustituirIban(t, OCULTO);
   t = t.replace(RE_TELEFONO, (m) => (digitos(m) >= 7 ? OCULTO : m));
-  const pila = nombre.trim().split(/\s+/)[0];
-  if (pila) {
-    t = t.replace(new RegExp(`(?<![\\p{L}\\d])${escapar(pila)}(?![\\p{L}\\d])`, "giu"), OCULTO);
+  const palabras = (nombre.normalize("NFKC").match(/\p{L}+/gu) ?? []).filter((w) => w.length >= 3);
+  if (palabras.length) {
+    t = t.replace(new RegExp(`(?<![\\p{L}\\d])(?:${palabras.map(patronPalabra).join("|")})(?![\\p{L}\\d])`, "giu"), OCULTO);
   }
   return t;
 }

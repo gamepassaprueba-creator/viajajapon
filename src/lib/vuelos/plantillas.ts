@@ -69,10 +69,11 @@ function diaCorto(iso: string): string {
 
 // ---------- Textos para el grupo del colaborador: sin nombre, contacto ni identificadores ----------
 
-export function textoSolicitudGrupo(s: SolicitudFila): string {
+/** `visto` = día en que se vio el precio de Iberia (avisos.visto); sin él no se pone fecha. */
+export function textoSolicitudGrupo(s: SolicitudFila, visto: string | null): string {
   const lineas = [`Nueva solicitud n.º ${s.id}`, `${RUTA_POR_DEFECTO} · ${fechasCortas(s.ida, s.vuelta)} · ${personas(s.personas)}`];
   if (s.precio_iberia !== null) {
-    lineas.push(`Iberia visto: ${euros(s.precio_iberia)} por persona (${diaCorto(s.creado)})`);
+    lineas.push(`Iberia visto: ${euros(s.precio_iberia)} por persona${visto ? ` (${diaCorto(visto)})` : ""}`);
     const e = calcularEstimado(String(s.precio_iberia), 1);
     if (e) lineas.push(`Mostrado al cliente: ≈ ${euros(e.total)} por persona`);
   }
