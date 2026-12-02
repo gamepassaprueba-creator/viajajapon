@@ -45,7 +45,7 @@ export async function hashIp(ip: string, secreto: string): Promise<string> {
 }
 
 /** 32 bytes aleatorios en base64url (43 caracteres). */
-function crearToken(): string {
+export function crearToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -98,14 +98,26 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
     if ((await db.contarSolicitudesIp(bd, datos.ipHash, desde)) >= SOLICITUDES_POR_HORA) throw new ErrorVuelos("limite");
   }
 
+  // El «recibido» lleva el nombre: si el filtro lo bloquea (p. ej. «Porciento»), se rechaza antes de crear nada.
+  const recibido = TEXTOS_CLIENTE.recibido({ nombre, personas: datos.personas } as SolicitudFila);
+  if (!revisarParaCliente(recibido).ok) throw new ErrorVuelos("datos");
+
   let precioIberia: number | null = null;
   let visto: string | null = null;
+  let avisoVigente: number | null = null;
   if (datos.avisoId !== undefined && datos.avisoId !== null) {
+    // El aviso pedido puede haber sido sustituido por otro más nuevo con las mismas fechas (lo normal:
+    // las alertas se repiten y /ofertas se cachea 5 min): se usa la oferta visible de esas fechas.
+    const pedido = await db.avisoPorId(bd, datos.avisoId);
+    if (!pedido) throw new ErrorVuelos("caducado");
     const margen = sumarDias(hoy, -(VUELOS_AVISO_MAX_DIAS + 1));
-    const avisos = await db.avisosRecientes(bd, margen, hoy);
-    const oferta = ofertasVisibles(avisos, hoy, avisos.length || 1).find((o) => o.avisoId === datos.avisoId);
+    const mismos = (await db.avisosRecientes(bd, margen, hoy)).filter(
+      (a) => a.origen === pedido.origen && a.destino === pedido.destino && a.ida === pedido.ida && a.vuelta === pedido.vuelta,
+    );
+    const oferta = ofertasVisibles(mismos, hoy, 1)[0];
     if (!oferta) throw new ErrorVuelos("caducado");
     ({ ida, vuelta } = oferta);
+    avisoVigente = oferta.avisoId;
     precioIberia = oferta.precioIberia;
     visto = oferta.visto;
   }
@@ -113,7 +125,7 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
   const iso = ahora.toISOString();
   const s = await db.crearSolicitud(bd, {
     token: crearToken(),
-    aviso_id: datos.avisoId ?? null,
+    aviso_id: avisoVigente,
     ida: ida!,
     vuelta: vuelta!,
     personas: datos.personas,
@@ -141,7 +153,7 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
   // Si falla, la solicitud se queda: el vigilante de 15 minutos avisará al titular.
   if (enviado === null) console.error("[vuelos] telegram", "grupo");
 
-  await enviarAlCliente(deps, s, { tipo: "texto", texto: TEXTOS_CLIENTE.recibido(s) });
+  await enviarAlCliente(deps, s, { tipo: "texto", texto: recibido });
   return { token: s.token };
 }
 
@@ -151,7 +163,7 @@ export async function mensajeDeCliente(deps: Deps, s: SolicitudFila, texto: stri
   if (limpio.length < 1 || limpio.length > 1000) throw new ErrorVuelos("datos");
   if (ESTADOS_SIN_CHAT.includes(s.estado)) throw new ErrorVuelos("estado");
 
-  await db.anadirMensaje(deps.db, s.id, "cliente", "texto", limpio, deps.ahora().toISOString());
+  await db.anadirMensajeCliente(deps.db, s.id, "texto", limpio, deps.ahora().toISOString());
   const msgId = await deps.tg.enviar(grupo(deps.env), textoPreguntaGrupo(s, limpio));
   if (msgId === null) {
     console.error("[vuelos] telegram", "pregunta");
@@ -190,9 +202,14 @@ export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archiv
   }
 
   const iso = deps.ahora().toISOString();
-  await db.anadirMensaje(deps.db, s.id, "cliente", "justificante", "justificante", iso);
+  await db.anadirMensajeCliente(deps.db, s.id, "justificante", "justificante", iso);
   await db.actualizarSolicitud(deps.db, s.id, { estado: "pagada", esperando_desde: iso, avisado_espera: 0, actualizado: iso });
-  await enviarAlCliente(deps, { ...s, estado: "pagada" }, { tipo: "texto", texto: TEXTOS_CLIENTE.pagoRecibido(s) });
+  try {
+    await enviarAlCliente(deps, { ...s, estado: "pagada" }, { tipo: "texto", texto: TEXTOS_CLIENTE.pagoRecibido(s) });
+  } catch (e) {
+    // El pago ya está registrado y en el grupo: no se devuelve un error al cliente por la confirmación.
+    console.error("[vuelos] cliente", e instanceof Error ? e.name : "error");
+  }
 }
 
 export type MensajeParaCliente =
@@ -224,7 +241,7 @@ export async function enviarAlCliente(deps: Deps, s: SolicitudFila, mensaje: Men
   const revision = revisarParaCliente(plano);
   if (!revision.ok) throw new ErrorVuelos("filtro", revision.motivos);
 
-  const fila = await db.anadirMensaje(deps.db, s.id, "equipo", mensaje.tipo, guardado, deps.ahora().toISOString());
+  const fila = await db.guardarMensajeEquipo(deps.db, s.id, mensaje.tipo, guardado, deps.ahora().toISOString());
   if (s.telegram_chat && (await deps.tg.enviar(s.telegram_chat, plano)) === null) console.error("[vuelos] telegram", "cliente");
   return fila;
 }

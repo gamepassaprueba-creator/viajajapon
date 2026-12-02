@@ -17,7 +17,7 @@ type SqliteDb = {
 
 export function d1Falsa(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync("migrations/0001_vuelos.sql", "utf8"));
+  sqlite.exec(readFileSync(new URL("../../migrations/0001_vuelos.sql", import.meta.url), "utf8"));
   const sentencia = (sql: string, valores: unknown[] = []): D1Sentencia => ({
     bind: (...v) => sentencia(sql, v),
     async first<T>() {

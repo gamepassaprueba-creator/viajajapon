@@ -30,6 +30,8 @@ export async function POST(req: Request, { params }: Contexto) {
     const s = RE_TOKEN.test(token) ? await solicitudPorToken(deps.db, token) : null;
     if (!s) return noExiste();
 
+    const largo = Number(req.headers.get("content-length") ?? 0);
+    if (!Number.isFinite(largo) || largo > 8192) return json({ error: "datos" }, 400);
     const bruto = await req.text();
     let texto: unknown;
     try {

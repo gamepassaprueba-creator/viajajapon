@@ -56,6 +56,13 @@ export async function crearSolicitud(db: D1Database, datos: Omit<SolicitudFila, 
   return { ...datos, id: r.meta.last_row_id as number };
 }
 
+export function avisoPorId(db: D1Database, id: number): Promise<AvisoFila | null> {
+  return db
+    .prepare("SELECT id, origen, destino, ida, vuelta, noches, precio, visto, creado FROM avisos WHERE id = ?")
+    .bind(id)
+    .first<AvisoFila>();
+}
+
 export function solicitudPorToken(db: D1Database, token: string): Promise<SolicitudFila | null> {
   return db.prepare("SELECT * FROM solicitudes WHERE token = ?").bind(token).first<SolicitudFila>();
 }
@@ -109,23 +116,40 @@ export async function purgar(db: D1Database, antesDe: string): Promise<number> {
 
 // ---------- mensajes ----------
 
-/**
- * Escritura de bajo nivel. Los mensajes `equipo` hacia el cliente solo se crean con `enviarAlCliente`
- * (servicio.ts): ahí pasan por el filtro.
- */
-export async function anadirMensaje(
+async function insertarMensaje(
   db: D1Database,
   solicitudId: number,
   de: "cliente" | "equipo",
   tipo: string,
   texto: string,
-  creado: string = new Date().toISOString(),
+  creado: string,
 ): Promise<MensajeFila> {
   const r = await db
     .prepare("INSERT INTO mensajes (solicitud_id, de, tipo, texto, creado) VALUES (?, ?, ?, ?, ?)")
     .bind(solicitudId, de, tipo, texto, creado)
     .run();
   return { id: r.meta.last_row_id as number, solicitud_id: solicitudId, de, tipo, texto, creado };
+}
+
+export function anadirMensajeCliente(
+  db: D1Database,
+  solicitudId: number,
+  tipo: string,
+  texto: string,
+  creado: string = new Date().toISOString(),
+): Promise<MensajeFila> {
+  return insertarMensaje(db, solicitudId, "cliente", tipo, texto, creado);
+}
+
+/** Solo desde servicio.enviarAlCliente: es la única puerta hacia el cliente (pasa por el filtro). */
+export function guardarMensajeEquipo(
+  db: D1Database,
+  solicitudId: number,
+  tipo: string,
+  texto: string,
+  creado: string = new Date().toISOString(),
+): Promise<MensajeFila> {
+  return insertarMensaje(db, solicitudId, "equipo", tipo, texto, creado);
 }
 
 export async function mensajesDesde(db: D1Database, solicitudId: number, desdeId: number): Promise<MensajeFila[]> {

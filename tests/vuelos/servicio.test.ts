@@ -125,6 +125,33 @@ describe("nuevaSolicitud", () => {
     expect(m.llamadas).toHaveLength(0);
   });
 
+  it("si el aviso pedido fue sustituido por otro más nuevo con las mismas fechas, usa el vigente", async () => {
+    const viejo = await conAviso(m.deps, { visto: "2026-11-30", precio: 900 });
+    const nuevo = await conAviso(m.deps, { visto: "2026-12-01", precio: 846 });
+    const { token } = await nuevaSolicitud(m.deps, { ...DATOS, avisoId: viejo });
+    const s = (await db.solicitudPorToken(m.deps.db, token))!;
+    expect(s.aviso_id).toBe(nuevo);
+    expect(s.precio_iberia).toBe(846);
+    expect(String(m.llamadas[0].args[1])).toContain("(1 dic)");
+  });
+
+  it("un aviso de otra ruta con las mismas fechas no lo sustituye", async () => {
+    const viejo = await conAviso(m.deps, { visto: "2026-11-20", ida: "2027-04-01", vuelta: "2027-04-10" });
+    await m.deps.db
+      .prepare("INSERT INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, creado) VALUES (?,?,?,?,?,?,?,?)")
+      .bind("Barcelona", "Tokio", "2027-04-01", "2027-04-10", 9, 846, "2026-12-01", "2026-12-01T10:00:00Z")
+      .run();
+    await expect(nuevaSolicitud(m.deps, { ...DATOS, avisoId: viejo })).rejects.toMatchObject({ codigo: "caducado" });
+  });
+
+  it("un nombre que haría bloquear el «recibido» se rechaza sin crear nada", async () => {
+    await expect(
+      nuevaSolicitud(m.deps, { ...DATOS, nombre: "Porciento", ida: "2027-05-01", vuelta: "2027-05-15" }),
+    ).rejects.toMatchObject({ codigo: "datos" });
+    expect(await db.solicitudPorId(m.deps.db, 1)).toBeNull();
+    expect(m.llamadas).toHaveLength(0);
+  });
+
   it("otras fechas: sin precio ni visto, y valida las fechas", async () => {
     const { token } = await nuevaSolicitud(m.deps, { ...DATOS, ida: "2027-05-01", vuelta: "2027-05-15" });
     const s = (await db.solicitudPorToken(m.deps.db, token))!;
@@ -249,6 +276,17 @@ describe("justificanteDeCliente", () => {
     const msgs = await db.mensajesDesde(m.deps.db, s.id, 0);
     expect(msgs.find((x) => x.tipo === "justificante")).toMatchObject({ de: "cliente", texto: "justificante" });
     expect(msgs[msgs.length - 1]).toMatchObject({ de: "equipo", texto: TEXTOS_CLIENTE.pagoRecibido(s) });
+  });
+
+  it("si la confirmación al cliente falla, el pago queda registrado y no hay error", async () => {
+    const m = montar();
+    let s = await crear(m.deps);
+    s = await enEstado(m.deps, s, "ofertada", { nombre: "Porciento" });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(justificanteDeCliente(m.deps, s, png())).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith("[vuelos] cliente", "ErrorVuelos");
+    spy.mockRestore();
+    expect((await db.solicitudPorId(m.deps.db, s.id))!.estado).toBe("pagada");
   });
 
   it("acepta un file_id de Telegram y rechaza archivos malos", async () => {

@@ -1,4 +1,4 @@
-import { hashIp, nuevaSolicitud } from "@/lib/vuelos/servicio";
+import { crearToken, hashIp, nuevaSolicitud } from "@/lib/vuelos/servicio";
 import { apagado, depsVuelos, json, origenPermitido, prohibido, respuestaError } from "@/lib/vuelos/web";
 
 // Crea una solicitud de precio (con un aviso de la web o con otras fechas) y devuelve el token del chat.
@@ -13,6 +13,9 @@ export async function POST(req: Request) {
   const deps = await depsVuelos();
   if (!deps) return apagado();
 
+  const largo = Number(req.headers.get("content-length") ?? 0);
+  if (!Number.isFinite(largo) || largo > MAX_CUERPO) return json({ error: "datos" }, 400);
+
   try {
     const bruto = await req.text();
     if (bruto.length > MAX_CUERPO) return json({ error: "datos" }, 400);
@@ -26,7 +29,7 @@ export async function POST(req: Request) {
 
     // Honeypot: un humano no rellena «website». Se responde como si fuera bien, sin crear nada.
     if (typeof cuerpo.website === "string" && cuerpo.website.trim() !== "") {
-      return json({ token: crypto.randomUUID().replace(/-/g, "") });
+      return json({ token: crearToken() });
     }
 
     const ip = req.headers.get("cf-connecting-ip") ?? "desconocida";

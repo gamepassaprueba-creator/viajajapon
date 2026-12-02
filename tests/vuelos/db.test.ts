@@ -50,8 +50,8 @@ describe("db", () => {
   it("mensajesDesde devuelve solo los posteriores, en orden", async () => {
     const d = d1Falsa();
     const a = await db.crearSolicitud(d, base());
-    const m1 = await db.anadirMensaje(d, a.id, "cliente", "texto", "uno");
-    const m2 = await db.anadirMensaje(d, a.id, "equipo", "texto", "dos");
+    const m1 = await db.anadirMensajeCliente(d, a.id, "texto", "uno");
+    const m2 = await db.guardarMensajeEquipo(d, a.id, "texto", "dos");
     expect((await db.mensajesDesde(d, a.id, 0)).map((m) => m.texto)).toEqual(["uno", "dos"]);
     expect((await db.mensajesDesde(d, a.id, m1.id)).map((m) => m.texto)).toEqual(["dos"]);
     expect(await db.mensajesDesde(d, a.id, m2.id)).toEqual([]);
@@ -77,7 +77,7 @@ describe("db", () => {
     expect(esperando.map((s) => s.id)).toEqual([vieja.id]);
     expect(await db.contarSolicitudesIp(d, "h", "2026-12-02T09:30:00.000Z")).toBe(3);
     expect(await db.contarSolicitudesIp(d, "h", "2026-12-02T10:30:00.000Z")).toBe(0);
-    await db.anadirMensaje(d, vieja.id, "cliente", "texto", "x");
+    await db.anadirMensajeCliente(d, vieja.id, "texto", "x");
     await db.crearBorrador(d, { solicitud_id: vieja.id, tipo: "respuesta", paso: "p", datos: "{}", pregunta_msg_id: 1, vista_msg_id: null, estado: "abierto" });
     expect(await db.purgar(d, "2026-11-01T00:00:00.000Z")).toBe(1);
     expect(await db.solicitudPorId(d, vieja.id)).toBeNull();
