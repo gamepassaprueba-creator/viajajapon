@@ -8,24 +8,24 @@ const muestra = readFileSync(new URL("../fixtures/aviso-google-flights.txt", imp
 
 describe("leerAvisoGoogleFlights", () => {
   it("lee el vuelo directo de Iberia de la muestra real", () => {
-    expect(leerAvisoGoogleFlights(muestra, 2026)).toEqual([
+    expect(leerAvisoGoogleFlights(muestra, 2026, 12)).toEqual([
       { origen: "MAD", destino: "NRT", ida: "2026-12-06", vuelta: "2026-12-14", noches: 8, precio: 846 },
     ]);
   });
 
   it("no saca nada del bloque «Los más bajos»", () => {
-    const filas = leerAvisoGoogleFlights(muestra, 2026);
+    const filas = leerAvisoGoogleFlights(muestra, 2026, 12);
     expect(filas.some((f) => f.precio === 694 || f.precio === 728 || f.precio === 930)).toBe(false);
   });
 
   it("sin bloque «Directos» devuelve []", () => {
     const sinDirectos = muestra.replace("Directos", "Otros");
-    expect(leerAvisoGoogleFlights(sinDirectos, 2026)).toEqual([]);
+    expect(leerAvisoGoogleFlights(sinDirectos, 2026, 12)).toEqual([]);
   });
 
   it("ignora otras aerolíneas dentro de «Directos»", () => {
     const t = muestra.replace("Iberia · Directo", "Air Europa · Directo");
-    expect(leerAvisoGoogleFlights(t, 2026)).toEqual([]);
+    expect(leerAvisoGoogleFlights(t, 2026, 12)).toEqual([]);
   });
 
   it("tolera espacios colapsados, NBSP, guion simple, viñeta, miles con punto y dos vuelos", () => {
@@ -33,7 +33,7 @@ describe("leerAvisoGoogleFlights", () => {
       "Hola Directos dom, 6 dic - lun, 14 dic Desde 1.024 € Ver Iberia • Directo • MAD-HND • 15 h " +
       "mar 8 dic – mié 16 dic Desde 900 € Ver Iberia · Directo · MAD–NRT · 14 h " +
       "Los más bajos sáb, 5 dic – lun, 14 dic AHORRA UN 21 %Desde 694 € Ver Korean Air · 1 parada · MAD–HND · 18 h";
-    expect(leerAvisoGoogleFlights(t, 2026)).toEqual([
+    expect(leerAvisoGoogleFlights(t, 2026, 12)).toEqual([
       { origen: "MAD", destino: "HND", ida: "2026-12-06", vuelta: "2026-12-14", noches: 8, precio: 1024 },
       { origen: "MAD", destino: "NRT", ida: "2026-12-08", vuelta: "2026-12-16", noches: 8, precio: 900 },
     ]);
@@ -46,12 +46,23 @@ describe("leerAvisoGoogleFlights", () => {
     ]);
     const u = "Directos\nmar, 12 ene – mar, 20 ene\nDesde 700 €\nVer\nIberia · Directo · MAD–NRT · 15 h";
     expect(leerAvisoGoogleFlights(u, 2026, 12)[0].ida).toBe("2027-01-12");
-    expect(leerAvisoGoogleFlights(u, 2026)[0].ida).toBe("2027-01-12");
+    expect(leerAvisoGoogleFlights(u, 2026, 12)[0].ida).toBe("2027-01-12");
+  });
+
+  it("un aviso visto en junio con fechas de junio y julio se queda en 2026", () => {
+    const t =
+      "Directos\njue, 18 jun – vie, 26 jun\nDesde 800 €\nVer\nIberia · Directo · MAD–NRT · 15 h\n" +
+      "mié, 1 jul – jue, 9 jul\nDesde 900 €\nVer\nIberia · Directo · MAD–HND · 15 h";
+    const r = leerAvisoGoogleFlights(t, 2026, 6);
+    expect(r.map((a) => [a.ida, a.vuelta])).toEqual([
+      ["2026-06-18", "2026-06-26"],
+      ["2026-07-01", "2026-07-09"],
+    ]);
   });
 
   it("ignora trayectos que no son Madrid a Tokio", () => {
     const t = "Directos\ndom, 6 dic – lun, 14 dic\nDesde 846 €\nVer\nIberia · Directo · BCN–NRT · 15 h";
-    expect(leerAvisoGoogleFlights(t, 2026)).toEqual([]);
+    expect(leerAvisoGoogleFlights(t, 2026, 12)).toEqual([]);
   });
 });
 
@@ -171,5 +182,30 @@ describe("recibirCorreo", () => {
     expect(chat).toBe("titular");
     expect(texto).toBe("No he podido leer un aviso de Google Flights (asunto: Precios a Tokio). Revisa el formato.");
     expect(texto).not.toContain("SECRETO-CUERPO");
+  });
+
+  it("recorta el reenvío de Gmail a 3500 caracteres conservando el inicio", async () => {
+    const { env, enviar, deps } = montar();
+    const m = mensaje("forwarding-noreply@google.com", "Confirmación", "Código 123456 " + "x".repeat(6000));
+    await recibirCorreo(m, env, ahora, deps);
+    const texto = (enviar.mock.calls[0] as unknown as [string, string])[1];
+    expect(texto.length).toBeLessThanOrEqual(3500);
+    expect(texto).toContain("123456");
+  });
+
+  it("si falla la base de datos avisa al titular, registra solo el nombre y no lanza", async () => {
+    const { env, enviar, deps } = montar();
+    env.DB = {
+      prepare() {
+        throw new TypeError("detalle SECRETO-ERROR");
+      },
+    } as unknown as VuelosEnv["DB"];
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const m = mensaje("remitente@example.com", "Vuelos a Tokio", muestra);
+    await expect(recibirCorreo(m, env, ahora, deps)).resolves.toBeUndefined();
+    expect(enviar).toHaveBeenCalledWith("titular", "Error al leer un aviso de Google Flights (asunto: Vuelos a Tokio).");
+    expect(log).toHaveBeenCalledWith("[vuelos] error leyendo aviso", "TypeError");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("SECRETO-ERROR");
+    log.mockRestore();
   });
 });

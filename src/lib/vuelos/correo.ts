@@ -41,39 +41,54 @@ export async function recibirCorreo(
     return;
   }
 
-  const correo = await PostalMime.parse(await new Response(message.raw).arrayBuffer());
-  const texto = correo.text?.trim() ? correo.text : aTexto(correo.html ?? "");
-  const asunto = correo.subject ?? "";
   const telegram =
     env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID ? deps.crearTelegram(env.TELEGRAM_BOT_TOKEN) : null;
+  let asunto = "desconocido";
 
-  if (esReenvio) {
-    await telegram?.enviar(env.TELEGRAM_CHAT_ID!, `Reenvío de Gmail: ${asunto}\n\n${texto}`);
-    return;
-  }
+  try {
+    const correo = await PostalMime.parse(await new Response(message.raw).arrayBuffer());
+    const texto = correo.text?.trim() ? correo.text : aTexto(correo.html ?? "");
+    asunto = correo.subject ?? "";
 
-  if (!MARCAS.test(texto)) {
-    message.setReject("no aceptado");
-    return;
-  }
+    if (esReenvio) {
+      // Telegram rechaza mensajes de más de 4096 caracteres; el código va al principio.
+      const reenvio = `Reenvío de Gmail: ${asunto}
 
-  const fechaCorreo = correo.date ? new Date(correo.date) : ahora;
-  const visto = fechaMadrid(Number.isNaN(fechaCorreo.getTime()) ? ahora : fechaCorreo);
-  const avisos = leerAvisoGoogleFlights(texto, visto.anio, visto.mes);
+${texto}`.slice(0, 3500);
+      await telegram?.enviar(env.TELEGRAM_CHAT_ID!, reenvio);
+      return;
+    }
 
-  if (avisos.length === 0) {
-    await telegram?.enviar(
-      env.TELEGRAM_CHAT_ID!,
-      `No he podido leer un aviso de Google Flights (asunto: ${asunto}). Revisa el formato.`,
-    );
-    return;
-  }
+    if (!MARCAS.test(texto)) {
+      message.setReject("no aceptado");
+      return;
+    }
 
-  for (const a of avisos) {
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-      .bind(a.origen, a.destino, a.ida, a.vuelta, a.noches, a.precio, visto.dia, ahora.toISOString())
-      .run();
+    const fechaCorreo = correo.date ? new Date(correo.date) : ahora;
+    const visto = fechaMadrid(Number.isNaN(fechaCorreo.getTime()) ? ahora : fechaCorreo);
+    const avisos = leerAvisoGoogleFlights(texto, visto.anio, visto.mes);
+
+    if (avisos.length === 0) {
+      await telegram?.enviar(
+        env.TELEGRAM_CHAT_ID!,
+        `No he podido leer un aviso de Google Flights (asunto: ${asunto}). Revisa el formato.`,
+      );
+      return;
+    }
+
+    for (const a of avisos) {
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+        .bind(a.origen, a.destino, a.ida, a.vuelta, a.noches, a.precio, visto.dia, ahora.toISOString())
+        .run();
+    }
+  } catch (error) {
+    console.error("[vuelos] error leyendo aviso", error instanceof Error ? error.name : "desconocido");
+    try {
+      await telegram?.enviar(env.TELEGRAM_CHAT_ID!, `Error al leer un aviso de Google Flights (asunto: ${asunto}).`);
+    } catch {
+      // sin más recursos: el correo ya está registrado en el log
+    }
   }
 }

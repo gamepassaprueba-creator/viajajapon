@@ -29,12 +29,12 @@ function pad(n: number): string {
  * Lee el bloque «Directos» de un aviso de Google Flights (texto plano):
  * solo Iberia y solo Madrid → Tokio (NRT/HND). `mesReferencia` es el mes (1-12)
  * en que se ve el aviso; un mes de ida anterior sale con el año siguiente.
- * Sin él, los meses de enero a junio se leen como año siguiente.
+ *
  */
 export function leerAvisoGoogleFlights(
   texto: string,
   anioReferencia: number,
-  mesReferencia?: number,
+  mesReferencia: number,
 ): AvisoLeido[] {
   const plano = texto.replace(/[\s  ]+/g, " ");
   const inicio = plano.search(/\bDirectos\b/i);
@@ -54,7 +54,7 @@ export function leerAvisoGoogleFlights(
     const mesVuelta = MESES[m2.toLowerCase()];
     if (!mesIda || !mesVuelta) continue;
 
-    const siguiente = mesReferencia ? mesIda < mesReferencia : mesIda <= 6;
+    const siguiente = mesIda < mesReferencia;
     const anioIda = anioReferencia + (siguiente ? 1 : 0);
     const ida = Date.UTC(anioIda, mesIda - 1, Number(d1));
     let vuelta = Date.UTC(anioIda, mesVuelta - 1, Number(d2));
