@@ -45,3 +45,13 @@ export function vuelosActivo(env: Partial<VuelosEnv>): boolean {
 export async function entornoVuelos(): Promise<VuelosEnv> {
   return (await getCloudflareContext({ async: true })).env as unknown as VuelosEnv;
 }
+
+// Tipo mínimo del mensaje del evento `email` de Cloudflare Email Routing.
+export interface ForwardableEmailMessage {
+  readonly from: string;
+  readonly to: string;
+  readonly raw: ReadableStream<Uint8Array>;
+  readonly rawSize?: number;
+  readonly headers: Headers;
+  setReject(motivo: string): void;
+}
