@@ -23,7 +23,7 @@ function restarDias(fecha: string, dias: number): string {
 
 /**
  * Avisos que enseña la web: vistos en los últimos días, con la ida todavía por llegar,
- * uno por pareja de fechas (el más reciente), solo los que compensan, por fecha de ida.
+ * uno por ruta y pareja de fechas (el más reciente), solo los que compensan, por fecha de ida.
  * `hoy` es `YYYY-MM-DD` en Europe/Madrid.
  */
 export function ofertasVisibles(avisos: AvisoFila[], hoy: string, max = 3): OfertaVisible[] {
@@ -31,7 +31,7 @@ export function ofertasVisibles(avisos: AvisoFila[], hoy: string, max = 3): Ofer
   const porFechas = new Map<string, AvisoFila>();
   for (const a of avisos) {
     if (a.visto < desde || a.ida <= hoy) continue;
-    const clave = `${a.ida}|${a.vuelta}`;
+    const clave = `${a.origen}|${a.destino}|${a.ida}|${a.vuelta}`;
     const previo = porFechas.get(clave);
     if (!previo || a.visto > previo.visto || (a.visto === previo.visto && a.id > previo.id)) porFechas.set(clave, a);
   }

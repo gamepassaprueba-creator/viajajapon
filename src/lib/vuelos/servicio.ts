@@ -1,0 +1,263 @@
+import { VUELOS_AVISO_MAX_DIAS, VUELOS_CAPTURA_MAX, VUELOS_CAPTURA_TIPOS, calcularEstimado } from "@/data/vuelos";
+import * as db from "./db";
+import type { D1Database, VuelosEnv } from "./entorno";
+import { hoyMadrid } from "./fecha";
+import { revisarParaCliente, type Motivo } from "./filtro";
+import { ofertasVisibles } from "./ofertas";
+import {
+  TEXTOS_CLIENTE,
+  codigoComoTexto,
+  ofertaComoTexto,
+  textoPagoGrupo,
+  textoPreguntaGrupo,
+  textoSolicitudGrupo,
+  type MensajeCodigo,
+  type MensajeOferta,
+} from "./plantillas";
+import type { Telegram } from "./telegram";
+import type { MensajeFila, SolicitudFila } from "./tipos";
+
+export type Deps = { db: D1Database; tg: Telegram; env: VuelosEnv; ahora: () => Date };
+
+export type CodigoError = "datos" | "limite" | "caducado" | "estado" | "filtro" | "envio";
+
+/** Error del servicio con un código estable; el mensaje nunca lleva datos del cliente. */
+export class ErrorVuelos extends Error {
+  constructor(
+    public readonly codigo: CodigoError,
+    public readonly motivos?: Motivo[],
+  ) {
+    super(codigo);
+    this.name = "ErrorVuelos";
+  }
+}
+
+const HORA_MS = 3_600_000;
+const SOLICITUDES_POR_HORA = 5;
+const ESTADOS_SIN_CHAT = ["entregada", "sin_plazas", "cerrada"];
+const RE_NOMBRE = /^[\p{L}][\p{L} '’-]*$/u;
+const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** SHA-256 hex de la IP más un secreto: la IP en claro no se guarda. */
+export async function hashIp(ip: string, secreto: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + secreto));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** 32 bytes aleatorios en base64url (43 caracteres). */
+function crearToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fechaValida(f: unknown): f is string {
+  if (typeof f !== "string" || !RE_FECHA.test(f)) return false;
+  const d = new Date(`${f}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
+}
+
+function sumarDias(fecha: string, dias: number): string {
+  return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
+}
+
+function grupo(env: VuelosEnv): string {
+  if (!env.TELEGRAM_CHAT_ID_COLABORADOR) throw new ErrorVuelos("envio");
+  return env.TELEGRAM_CHAT_ID_COLABORADOR;
+}
+
+export type DatosSolicitud = {
+  avisoId?: number | null;
+  ida?: string;
+  vuelta?: string;
+  personas: number;
+  nombre: string;
+  ipHash: string | null;
+};
+
+/** Crea la solicitud, avisa al grupo del colaborador y deja el «recibido» en el chat del cliente. */
+export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise<{ token: string }> {
+  const { db: bd, tg, env } = deps;
+  const ahora = deps.ahora();
+  const hoy = hoyMadrid(ahora);
+
+  const nombre = typeof datos.nombre === "string" ? datos.nombre.trim() : "";
+  if (nombre.length < 2 || nombre.length > 40 || !RE_NOMBRE.test(nombre)) throw new ErrorVuelos("datos");
+  if (!Number.isInteger(datos.personas) || datos.personas < 1 || datos.personas > 9) throw new ErrorVuelos("datos");
+
+  let ida: string;
+  let vuelta: string;
+  if (datos.avisoId === undefined || datos.avisoId === null) {
+    if (!fechaValida(datos.ida) || !fechaValida(datos.vuelta)) throw new ErrorVuelos("datos");
+    if (datos.ida <= hoy || datos.vuelta <= datos.ida || datos.ida > sumarDias(hoy, 365)) throw new ErrorVuelos("datos");
+    ida = datos.ida;
+    vuelta = datos.vuelta;
+  }
+
+  if (datos.ipHash) {
+    const desde = new Date(ahora.getTime() - HORA_MS).toISOString();
+    if ((await db.contarSolicitudesIp(bd, datos.ipHash, desde)) >= SOLICITUDES_POR_HORA) throw new ErrorVuelos("limite");
+  }
+
+  let precioIberia: number | null = null;
+  let visto: string | null = null;
+  if (datos.avisoId !== undefined && datos.avisoId !== null) {
+    const margen = sumarDias(hoy, -(VUELOS_AVISO_MAX_DIAS + 1));
+    const avisos = await db.avisosRecientes(bd, margen, hoy);
+    const oferta = ofertasVisibles(avisos, hoy, avisos.length || 1).find((o) => o.avisoId === datos.avisoId);
+    if (!oferta) throw new ErrorVuelos("caducado");
+    ({ ida, vuelta } = oferta);
+    precioIberia = oferta.precioIberia;
+    visto = oferta.visto;
+  }
+
+  const iso = ahora.toISOString();
+  const s = await db.crearSolicitud(bd, {
+    token: crearToken(),
+    aviso_id: datos.avisoId ?? null,
+    ida: ida!,
+    vuelta: vuelta!,
+    personas: datos.personas,
+    nombre,
+    precio_iberia: precioIberia,
+    estado: "nueva",
+    oferta_pp: null,
+    oferta_total: null,
+    instrucciones: null,
+    codigo: null,
+    telegram_chat: null,
+    ip_hash: datos.ipHash,
+    avisado_espera: 0,
+    esperando_desde: iso, // el aviso de los 15 minutos cuenta desde aquí
+    creado: iso,
+    actualizado: iso,
+  });
+
+  const enviado = await tg.enviar(grupo(env), textoSolicitudGrupo(s, visto), [
+    [
+      { texto: "Hacer oferta", dato: `oferta:${s.id}` },
+      { texto: "No hay plazas", dato: `sinplazas:${s.id}` },
+    ],
+  ]);
+  // Si falla, la solicitud se queda: el vigilante de 15 minutos avisará al titular.
+  if (enviado === null) console.error("[vuelos] telegram", "grupo");
+
+  await enviarAlCliente(deps, s, { tipo: "texto", texto: TEXTOS_CLIENTE.recibido(s) });
+  return { token: s.token };
+}
+
+/** Pregunta del cliente en el chat: se guarda tal cual y al grupo llega limpia de datos personales. */
+export async function mensajeDeCliente(deps: Deps, s: SolicitudFila, texto: string): Promise<void> {
+  const limpio = typeof texto === "string" ? texto.trim() : "";
+  if (limpio.length < 1 || limpio.length > 1000) throw new ErrorVuelos("datos");
+  if (ESTADOS_SIN_CHAT.includes(s.estado)) throw new ErrorVuelos("estado");
+
+  await db.anadirMensaje(deps.db, s.id, "cliente", "texto", limpio, deps.ahora().toISOString());
+  const msgId = await deps.tg.enviar(grupo(deps.env), textoPreguntaGrupo(s, limpio));
+  if (msgId === null) {
+    console.error("[vuelos] telegram", "pregunta");
+    return;
+  }
+  // Para saber a qué solicitud contesta el colaborador cuando responde a este mensaje.
+  await db.crearBorrador(deps.db, {
+    solicitud_id: s.id,
+    tipo: "respuesta",
+    paso: "pregunta",
+    datos: "{}",
+    pregunta_msg_id: msgId,
+    vista_msg_id: null,
+    estado: "abierto",
+    creado: deps.ahora().toISOString(),
+  });
+}
+
+/** Justificante de pago: al grupo solo va la imagen, con el pie fijo y los dos botones. */
+export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archivo: Blob | string): Promise<void> {
+  if (s.estado !== "ofertada") throw new ErrorVuelos("estado");
+  if (typeof archivo !== "string") {
+    const tipos: readonly string[] = VUELOS_CAPTURA_TIPOS;
+    if (!tipos.includes(archivo.type) || archivo.size < 1 || archivo.size > VUELOS_CAPTURA_MAX) throw new ErrorVuelos("datos");
+  } else if (!archivo) throw new ErrorVuelos("datos");
+
+  const enviado = await deps.tg.foto(grupo(deps.env), archivo, textoPagoGrupo(s), [
+    [
+      { texto: "Pago correcto", dato: `pagook:${s.id}` },
+      { texto: "No me llega", dato: `nollega:${s.id}` },
+    ],
+  ]);
+  if (enviado === null) {
+    console.error("[vuelos] telegram", "justificante");
+    throw new ErrorVuelos("envio");
+  }
+
+  const iso = deps.ahora().toISOString();
+  await db.anadirMensaje(deps.db, s.id, "cliente", "justificante", "justificante", iso);
+  await db.actualizarSolicitud(deps.db, s.id, { estado: "pagada", esperando_desde: iso, avisado_espera: 0, actualizado: iso });
+  await enviarAlCliente(deps, { ...s, estado: "pagada" }, { tipo: "texto", texto: TEXTOS_CLIENTE.pagoRecibido(s) });
+}
+
+export type MensajeParaCliente =
+  | { tipo: "texto"; texto: string }
+  | { tipo: "oferta"; oferta: MensajeOferta }
+  | { tipo: "codigo"; codigo: MensajeCodigo }
+  | { tipo: "aviso"; texto: string };
+
+/**
+ * ÚNICA puerta hacia el cliente. Revisa el texto con el filtro (sin teléfonos, correos, porcentajes ni
+ * enlaces ajenos); si no pasa, lanza `filtro` y no guarda ni envía nada. Guarda el mensaje para el chat
+ * de la web y, si el cliente sigue por Telegram, lo manda también en texto plano.
+ */
+export async function enviarAlCliente(deps: Deps, s: SolicitudFila, mensaje: MensajeParaCliente): Promise<MensajeFila> {
+  let plano: string;
+  let guardado: string;
+  switch (mensaje.tipo) {
+    case "oferta":
+      plano = ofertaComoTexto(mensaje.oferta);
+      guardado = JSON.stringify(mensaje.oferta);
+      break;
+    case "codigo":
+      plano = codigoComoTexto(mensaje.codigo);
+      guardado = JSON.stringify(mensaje.codigo);
+      break;
+    default:
+      plano = guardado = mensaje.texto;
+  }
+  const revision = revisarParaCliente(plano);
+  if (!revision.ok) throw new ErrorVuelos("filtro", revision.motivos);
+
+  const fila = await db.anadirMensaje(deps.db, s.id, "equipo", mensaje.tipo, guardado, deps.ahora().toISOString());
+  if (s.telegram_chat && (await deps.tg.enviar(s.telegram_chat, plano)) === null) console.error("[vuelos] telegram", "cliente");
+  return fila;
+}
+
+export type RespuestaChat = {
+  solicitud: {
+    ida: string;
+    vuelta: string;
+    personas: number;
+    nombre: string;
+    estado: string;
+    precioIberia: number | null;
+    precioNuestro: number | null;
+  };
+  mensajes: Pick<MensajeFila, "id" | "de" | "tipo" | "texto" | "creado">[];
+  horario: { abierto: boolean; apertura: string | null };
+};
+
+/** Lo que ve el cliente en el chat: solo campos permitidos, nunca ip_hash, chat de Telegram ni token. */
+export async function respuestaChat(deps: Deps, s: SolicitudFila, desde: number): Promise<RespuestaChat> {
+  const mensajes = await db.mensajesDesde(deps.db, s.id, desde);
+  return {
+    solicitud: {
+      ida: s.ida,
+      vuelta: s.vuelta,
+      personas: s.personas,
+      nombre: s.nombre,
+      estado: s.estado,
+      precioIberia: s.precio_iberia,
+      precioNuestro: s.precio_iberia === null ? null : (calcularEstimado(String(s.precio_iberia), 1)?.porPersona ?? null),
+    },
+    mensajes: mensajes.map(({ id, de, tipo, texto, creado }) => ({ id, de, tipo, texto, creado })),
+    // Marcador: la tarea del horario conecta aquí el horario real.
+    horario: { abierto: true, apertura: null },
+  };
+}

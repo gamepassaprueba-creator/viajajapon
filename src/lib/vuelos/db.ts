@@ -1,0 +1,167 @@
+import type { D1Database } from "./entorno";
+import type { AvisoFila, BorradorFila, MensajeFila, SolicitudFila } from "./tipos";
+
+export type { AvisoFila, BorradorFila, MensajeFila, SolicitudFila };
+
+const COLUMNAS_SOLICITUD = [
+  "token", "aviso_id", "ida", "vuelta", "personas", "nombre", "precio_iberia", "estado", "oferta_pp", "oferta_total",
+  "instrucciones", "codigo", "telegram_chat", "ip_hash", "avisado_espera", "esperando_desde", "creado", "actualizado",
+] as const;
+// Lo que se puede cambiar después de crear la fila.
+const EDITABLES_SOLICITUD = new Set<string>(COLUMNAS_SOLICITUD.filter((c) => c !== "token" && c !== "creado"));
+const COLUMNAS_BORRADOR = ["solicitud_id", "tipo", "paso", "datos", "pregunta_msg_id", "vista_msg_id", "estado", "creado"] as const;
+const EDITABLES_BORRADOR = new Set<string>(["paso", "datos", "pregunta_msg_id", "vista_msg_id", "estado"]);
+
+/** Estados en los que un cliente espera respuesta del equipo (para el aviso de los 15 minutos). */
+const ESTADOS_ESPERA = ["nueva", "pagada"];
+
+function valoresNulos(v: unknown): unknown {
+  return v === undefined ? null : v;
+}
+
+async function actualizarCampos(
+  db: D1Database,
+  tabla: "solicitudes" | "borradores",
+  permitidas: Set<string>,
+  id: number,
+  cambios: Record<string, unknown>,
+) {
+  const claves = Object.keys(cambios);
+  for (const c of claves) if (!permitidas.has(c)) throw new Error(`columna no editable: ${c}`);
+  if (!claves.length) return;
+  const sql = `UPDATE ${tabla} SET ${claves.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`;
+  await db.prepare(sql).bind(...claves.map((c) => valoresNulos(cambios[c])), id).run();
+}
+
+// ---------- avisos ----------
+
+/** Avisos con margen amplio; el filtro exacto lo hace `ofertasVisibles`. */
+export async function avisosRecientes(db: D1Database, desde: string, ida: string): Promise<AvisoFila[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT id, origen, destino, ida, vuelta, noches, precio, visto, creado FROM avisos WHERE visto >= ? AND ida > ? ORDER BY ida",
+    )
+    .bind(desde, ida)
+    .all<AvisoFila>();
+  return results;
+}
+
+// ---------- solicitudes ----------
+
+export async function crearSolicitud(db: D1Database, datos: Omit<SolicitudFila, "id">): Promise<SolicitudFila> {
+  const r = await db
+    .prepare(`INSERT INTO solicitudes (${COLUMNAS_SOLICITUD.join(", ")}) VALUES (${COLUMNAS_SOLICITUD.map(() => "?").join(", ")})`)
+    .bind(...COLUMNAS_SOLICITUD.map((c) => valoresNulos(datos[c])))
+    .run();
+  return { ...datos, id: r.meta.last_row_id as number };
+}
+
+export function solicitudPorToken(db: D1Database, token: string): Promise<SolicitudFila | null> {
+  return db.prepare("SELECT * FROM solicitudes WHERE token = ?").bind(token).first<SolicitudFila>();
+}
+
+export function solicitudPorId(db: D1Database, id: number): Promise<SolicitudFila | null> {
+  return db.prepare("SELECT * FROM solicitudes WHERE id = ?").bind(id).first<SolicitudFila>();
+}
+
+/** La solicitud más reciente del cliente que sigue la conversación desde ese chat de Telegram. */
+export function solicitudPorTelegram(db: D1Database, chatId: string): Promise<SolicitudFila | null> {
+  return db.prepare("SELECT * FROM solicitudes WHERE telegram_chat = ? ORDER BY id DESC LIMIT 1").bind(chatId).first<SolicitudFila>();
+}
+
+export function actualizarSolicitud(
+  db: D1Database,
+  id: number,
+  cambios: Partial<Omit<SolicitudFila, "id" | "token" | "creado">>,
+): Promise<void> {
+  return actualizarCampos(db, "solicitudes", EDITABLES_SOLICITUD, id, { actualizado: new Date().toISOString(), ...cambios });
+}
+
+/** Solicitudes que llevan esperando desde `antesDe` o antes y todavía sin avisar al titular. */
+export async function solicitudesEsperando(db: D1Database, antesDe: string): Promise<SolicitudFila[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM solicitudes WHERE estado IN (${ESTADOS_ESPERA.map(() => "?").join(", ")}) AND avisado_espera = 0 AND esperando_desde IS NOT NULL AND esperando_desde <= ? ORDER BY id`,
+    )
+    .bind(...ESTADOS_ESPERA, antesDe)
+    .all<SolicitudFila>();
+  return results;
+}
+
+export async function contarSolicitudesIp(db: D1Database, ipHash: string, desde: string): Promise<number> {
+  const r = await db
+    .prepare("SELECT COUNT(*) AS n FROM solicitudes WHERE ip_hash = ? AND creado >= ?")
+    .bind(ipHash, desde)
+    .first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+/** Borra las solicitudes creadas antes de `antesDe` con sus mensajes y borradores; devuelve cuántas. */
+export async function purgar(db: D1Database, antesDe: string): Promise<number> {
+  const viejas = "(SELECT id FROM solicitudes WHERE creado < ?)";
+  const [, , borradas] = await db.batch([
+    db.prepare(`DELETE FROM mensajes WHERE solicitud_id IN ${viejas}`).bind(antesDe),
+    db.prepare(`DELETE FROM borradores WHERE solicitud_id IN ${viejas}`).bind(antesDe),
+    db.prepare("DELETE FROM solicitudes WHERE creado < ?").bind(antesDe),
+  ]);
+  return borradas.meta.changes ?? 0;
+}
+
+// ---------- mensajes ----------
+
+/**
+ * Escritura de bajo nivel. Los mensajes `equipo` hacia el cliente solo se crean con `enviarAlCliente`
+ * (servicio.ts): ahí pasan por el filtro.
+ */
+export async function anadirMensaje(
+  db: D1Database,
+  solicitudId: number,
+  de: "cliente" | "equipo",
+  tipo: string,
+  texto: string,
+  creado: string = new Date().toISOString(),
+): Promise<MensajeFila> {
+  const r = await db
+    .prepare("INSERT INTO mensajes (solicitud_id, de, tipo, texto, creado) VALUES (?, ?, ?, ?, ?)")
+    .bind(solicitudId, de, tipo, texto, creado)
+    .run();
+  return { id: r.meta.last_row_id as number, solicitud_id: solicitudId, de, tipo, texto, creado };
+}
+
+export async function mensajesDesde(db: D1Database, solicitudId: number, desdeId: number): Promise<MensajeFila[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM mensajes WHERE solicitud_id = ? AND id > ? ORDER BY id")
+    .bind(solicitudId, desdeId)
+    .all<MensajeFila>();
+  return results;
+}
+
+// ---------- borradores ----------
+
+export async function crearBorrador(
+  db: D1Database,
+  datos: Omit<BorradorFila, "id" | "creado"> & { creado?: string },
+): Promise<BorradorFila> {
+  const fila = { ...datos, creado: datos.creado ?? new Date().toISOString() };
+  const r = await db
+    .prepare(`INSERT INTO borradores (${COLUMNAS_BORRADOR.join(", ")}) VALUES (${COLUMNAS_BORRADOR.map(() => "?").join(", ")})`)
+    .bind(...COLUMNAS_BORRADOR.map((c) => valoresNulos(fila[c])))
+    .run();
+  return { ...fila, id: r.meta.last_row_id as number };
+}
+
+export function borradorPorPregunta(db: D1Database, msgId: number): Promise<BorradorFila | null> {
+  return db.prepare("SELECT * FROM borradores WHERE pregunta_msg_id = ? ORDER BY id DESC LIMIT 1").bind(msgId).first<BorradorFila>();
+}
+
+export function borradorPorVista(db: D1Database, msgId: number): Promise<BorradorFila | null> {
+  return db.prepare("SELECT * FROM borradores WHERE vista_msg_id = ? ORDER BY id DESC LIMIT 1").bind(msgId).first<BorradorFila>();
+}
+
+export function actualizarBorrador(
+  db: D1Database,
+  id: number,
+  cambios: Partial<Pick<BorradorFila, "paso" | "datos" | "pregunta_msg_id" | "vista_msg_id" | "estado">>,
+): Promise<void> {
+  return actualizarCampos(db, "borradores", EDITABLES_BORRADOR, id, cambios);
+}

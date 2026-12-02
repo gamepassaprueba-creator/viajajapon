@@ -38,6 +38,13 @@ describe("ofertasVisibles", () => {
     expect(r[0].precioIberia).toBe(846);
     expect(r[0].visto).toBe("2026-12-01");
   });
+  it("las mismas fechas con distinto origen o destino son ofertas distintas", () => {
+    const r = ofertasVisibles(
+      [aviso({ origen: "Madrid", destino: "Tokio" }), aviso({ origen: "Barcelona", destino: "Tokio" }), aviso({ origen: "Madrid", destino: "Osaka" })],
+      HOY,
+    );
+    expect(r).toHaveLength(3);
+  });
   it("ordena por fecha de ida y devuelve como mucho 3", () => {
     const r = ofertasVisibles(
       [

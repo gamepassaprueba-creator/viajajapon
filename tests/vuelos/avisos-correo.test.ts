@@ -104,7 +104,7 @@ function mensaje(from: string, asunto: string, cuerpo: string, fecha = "Tue, 1 D
 
 function montar() {
   const { DB, llamadas } = dbFalsa();
-  const enviar = vi.fn(async () => true);
+  const enviar = vi.fn(async () => 1 as number | null);
   const env: VuelosEnv = {
     DB,
     TELEGRAM_BOT_TOKEN: "tok",

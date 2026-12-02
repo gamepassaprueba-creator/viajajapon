@@ -5,7 +5,7 @@ import { crearTelegram, type Telegram } from "./telegram";
 
 const REENVIO_GMAIL = "forwarding-noreply@google.com";
 
-export type DepsCorreo = { crearTelegram: (token: string) => Telegram };
+export type DepsCorreo = { crearTelegram: (token: string) => Pick<Telegram, "enviar"> };
 
 function aTexto(html: string): string {
   return html
