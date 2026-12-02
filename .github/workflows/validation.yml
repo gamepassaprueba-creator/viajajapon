@@ -42,6 +42,9 @@ jobs:
       - name: TypeScript check
         run: npx tsc --noEmit
 
+      - name: Tests unitarios
+        run: npm test
+
       - name: Lint changed files
         shell: bash
         run: |

@@ -1,6 +1,6 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"main": ".open-next/worker.js",
+	"main": "worker.ts",
 	"name": "viajajapon",
 	"compatibility_date": "2025-03-25",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -17,5 +17,20 @@
 	"images": {
 		// Optimización de imágenes en Cloudflare (sirve el hero en AVIF/WebP).
 		"binding": "IMAGES"
+	},
+
+	// Servicio de vuelos: base de datos D1 y cron cada 5 minutos.
+	// database_id es un marcador: el titular debe poner el id real
+	// (`npx wrangler d1 create viajajapon-vuelos`) antes de activar el servicio.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "viajajapon-vuelos",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"triggers": {
+		"crons": ["*/5 * * * *"]
 	}
 }

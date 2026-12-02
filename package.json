@@ -11,13 +11,15 @@
     "lint": "eslint",
     "cf:preview": "node scripts/generate-content-manifest.mjs && opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "node scripts/generate-content-manifest.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.17.0",
     "next": "16.2.7",
     "next-mdx-remote": "^6.0.0",
+    "postal-mime": "^4.2.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "remark-gfm": "^4.0.1"
@@ -25,13 +27,15 @@
   "devDependencies": {
     "@opennextjs/cloudflare": "^1.19.11",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.27.3",
     "eslint": "^9",
     "eslint-config-next": "16.2.7",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "vitest": "^5.1.2",
     "wrangler": "^4.97.0"
   }
 }
