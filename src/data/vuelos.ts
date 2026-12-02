@@ -117,3 +117,50 @@ export function euros(n: number): string {
   const signo = n < 0 ? "−" : "";
   return `${signo}${Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} €`;
 }
+
+/** Días que un aviso de precio sigue siendo «reciente» para enseñarlo en la web. */
+export const VUELOS_AVISO_MAX_DIAS = 7;
+
+export type VuelosFotoTemporada = {
+  etiqueta: string;
+  src: string;
+  alt: string;
+  credito: string | null;
+};
+
+const FOTO_MOMIJI = {
+  src: "/images/propias/kioto-kiyomizu-momiji-vistas.jpg",
+  alt: "Arces rojos en otoño con las vistas de Kioto desde el templo Kiyomizu-dera",
+  credito: null,
+};
+const FOTO_FUSHIMI = {
+  src: "/images/fushimi-inari-toriis.jpg",
+  alt: "Pasillo de torii naranjas en el santuario Fushimi Inari de Kioto",
+  credito: "Basile Morin, CC BY-SA 4.0",
+};
+const FOTO_SAKURA = {
+  src: "/images/sakura-cerezos.jpg",
+  alt: "Cerezos en flor con los pétalos rosas en plena primavera japonesa",
+  credito: "Suicasmo, CC BY-SA 4.0",
+};
+const FOTO_SHIBUYA = {
+  src: "/images/tokio-shibuya-noche.jpg",
+  alt: "El cruce de Shibuya en Tokio de noche, lleno de luces y de gente",
+  credito: "Maarten Heerlien, CC BY 2.0",
+};
+
+/** Foto, etiqueta y crédito por mes (1 = enero) de la fecha de ida. */
+export const VUELOS_FOTOS_TEMPORADA: Record<number, VuelosFotoTemporada> = {
+  1: { etiqueta: "Enero", ...FOTO_FUSHIMI },
+  2: { etiqueta: "Febrero", ...FOTO_FUSHIMI },
+  3: { etiqueta: "Marzo", ...FOTO_SAKURA },
+  4: { etiqueta: "Abril", ...FOTO_SAKURA },
+  5: { etiqueta: "Mayo", ...FOTO_SHIBUYA },
+  6: { etiqueta: "Junio", ...FOTO_SHIBUYA },
+  7: { etiqueta: "Julio", ...FOTO_SHIBUYA },
+  8: { etiqueta: "Agosto", ...FOTO_SHIBUYA },
+  9: { etiqueta: "Septiembre", ...FOTO_SHIBUYA },
+  10: { etiqueta: "Octubre", ...FOTO_SHIBUYA },
+  11: { etiqueta: "Noviembre", ...FOTO_MOMIJI },
+  12: { etiqueta: "Diciembre", ...FOTO_MOMIJI },
+};
