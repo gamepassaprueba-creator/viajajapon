@@ -84,4 +84,35 @@ describe("db", () => {
     expect(await db.mensajesDesde(d, vieja.id, 0)).toEqual([]);
     expect(await db.borradorPorPregunta(d, 1)).toBeNull();
   });
+  it("transiciones condicionales: solo una cambia la fila", async () => {
+    const d = d1Falsa();
+    const a = await db.crearSolicitud(d, base({ avisado_espera: 1, esperando_desde: "2026-12-02T10:00:00.000Z" }));
+    expect(await db.cambiarEstadoSolicitud(d, a.id, ["nueva", "ofertada"], "sin_plazas", { avisado_espera: 0, esperando_desde: null })).toBe(true);
+    expect(await db.cambiarEstadoSolicitud(d, a.id, ["nueva", "ofertada"], "sin_plazas")).toBe(false);
+    expect(await db.solicitudPorId(d, a.id)).toMatchObject({ estado: "sin_plazas", avisado_espera: 0, esperando_desde: null });
+    await expect(db.cambiarEstadoSolicitud(d, a.id, ["sin_plazas"], "nueva", { token: "x" } as never)).rejects.toThrow("no editable");
+
+    const fila = { solicitud_id: a.id, paso: "vista", datos: "{}", pregunta_msg_id: null, vista_msg_id: 5, estado: "vista" };
+    const b = await db.crearBorrador(d, { ...fila, tipo: "oferta" });
+    const r = await db.crearBorrador(d, { ...fila, tipo: "respuesta" });
+    expect((await db.borradorPorId(d, b.id))!.tipo).toBe("oferta");
+    expect(await db.cambiarEstadoBorrador(d, b.id, "vista", "enviado")).toBe(true);
+    expect(await db.cambiarEstadoBorrador(d, b.id, "vista", "enviado")).toBe(false);
+    const c = await db.crearBorrador(d, { ...fila, tipo: "oferta", estado: "abierto" });
+    expect(await db.descartarBorradores(d, a.id, "oferta")).toBe(1); // la enviada no se toca
+    expect((await db.borradorPorId(d, c.id))!.estado).toBe("descartado");
+    expect((await db.borradorPorId(d, b.id))!.estado).toBe("enviado");
+    expect((await db.borradorPorId(d, r.id))!.estado).toBe("vista");
+  });
+
+  it("ultimoMensajeEquipo: el más reciente del equipo, o el anterior a un id", async () => {
+    const d = d1Falsa();
+    const a = await db.crearSolicitud(d, base());
+    const m1 = await db.guardarMensajeEquipo(d, a.id, "texto", "uno");
+    await db.anadirMensajeCliente(d, a.id, "texto", "pregunta");
+    const m2 = await db.guardarMensajeEquipo(d, a.id, "texto", "dos");
+    expect((await db.ultimoMensajeEquipo(d, a.id))!.id).toBe(m2.id);
+    expect((await db.ultimoMensajeEquipo(d, a.id, m2.id))!.id).toBe(m1.id);
+    expect(await db.ultimoMensajeEquipo(d, a.id, m1.id)).toBeNull();
+  });
 });

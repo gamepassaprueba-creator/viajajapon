@@ -56,3 +56,5 @@ export type BorradorFila = {
   estado: string;
   creado: string;
 };
+
+export type BorradorEstado = "abierto" | "vista" | "enviado" | "descartado";

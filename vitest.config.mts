@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     // node:sqlite (tests de vuelos) avisa de que es experimental; no aporta nada en la salida.
-    execArgv: ["--no-warnings=ExperimentalWarning"],
+    execArgv: ["--disable-warning=ExperimentalWarning"],
   },
 });

@@ -224,26 +224,43 @@ export type MensajeParaCliente =
  * de la web y, si el cliente sigue por Telegram, lo manda también en texto plano.
  */
 export async function enviarAlCliente(deps: Deps, s: SolicitudFila, mensaje: MensajeParaCliente): Promise<MensajeFila> {
-  let plano: string;
-  let guardado: string;
-  switch (mensaje.tipo) {
-    case "oferta":
-      plano = ofertaComoTexto(mensaje.oferta);
-      guardado = JSON.stringify(mensaje.oferta);
-      break;
-    case "codigo":
-      plano = codigoComoTexto(mensaje.codigo);
-      guardado = JSON.stringify(mensaje.codigo);
-      break;
-    default:
-      plano = guardado = mensaje.texto;
-  }
+  const guardado =
+    mensaje.tipo === "oferta"
+      ? JSON.stringify(mensaje.oferta)
+      : mensaje.tipo === "codigo"
+        ? JSON.stringify(mensaje.codigo)
+        : mensaje.texto;
+  const plano = textoPlano(mensaje.tipo, guardado);
   const revision = revisarParaCliente(plano);
   if (!revision.ok) throw new ErrorVuelos("filtro", revision.motivos);
 
   const fila = await db.guardarMensajeEquipo(deps.db, s.id, mensaje.tipo, guardado, deps.ahora().toISOString());
   if (s.telegram_chat && (await deps.tg.enviar(s.telegram_chat, plano)) === null) console.error("[vuelos] telegram", "cliente");
   return fila;
+}
+
+/** Texto plano (para Telegram) de un mensaje tal como se guarda: oferta y código van en JSON. */
+function textoPlano(tipo: string, guardado: string): string {
+  if (tipo === "oferta") return ofertaComoTexto(JSON.parse(guardado) as MensajeOferta);
+  if (tipo === "codigo") return codigoComoTexto(JSON.parse(guardado) as MensajeCodigo);
+  return guardado;
+}
+
+/**
+ * Vuelve a mandar por Telegram el último mensaje del equipo (anterior al id `antesDe`, si se da) a quien
+ * acaba de enlazar su chat. Repasa el filtro otra vez y no guarda nada nuevo. Devuelve si lo mandó.
+ */
+export async function reenviarUltimoAlCliente(deps: Deps, s: SolicitudFila, antesDe?: number): Promise<boolean> {
+  if (!s.telegram_chat) return false;
+  const ultimo = await db.ultimoMensajeEquipo(deps.db, s.id, antesDe);
+  if (!ultimo) return false;
+  const plano = textoPlano(ultimo.tipo, ultimo.texto);
+  if (!revisarParaCliente(plano).ok) return false;
+  if ((await deps.tg.enviar(s.telegram_chat, plano)) === null) {
+    console.error("[vuelos] telegram", "cliente");
+    return false;
+  }
+  return true;
 }
 
 export type RespuestaChat = {

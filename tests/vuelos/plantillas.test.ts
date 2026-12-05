@@ -74,6 +74,22 @@ describe("plantillas del grupo", () => {
   });
 });
 
+describe("plantillas del bot en el grupo", () => {
+  it("pasos, avisos y confirmaciones", async () => {
+    const M = await import("@/lib/vuelos/plantillas");
+    expect(M.textoPasoGrupo(sol(), "precio")).toBe("n.º 12 · precio final por persona en euros");
+    expect(M.textoPasoGrupo(sol(), "codigo", "Ese código no vale.")).toBe("Ese código no vale.\nn.º 12 · código");
+    expect(M.textoNoLoEnvioGrupo(["telefono"])).toBe("No lo envío: lleva un teléfono. Escríbelo otra vez.");
+    expect(M.textoNoLoEnvioGrupo(["telefono", "correo", "enlace"])).toBe(
+      "No lo envío: lleva un teléfono, un correo y un enlace. Escríbelo otra vez.",
+    );
+    expect(M.textoNoCompensaGrupo(-108, 30)).toBe("No compensa: el ahorro sería de 0 €; mínimo 30 €.");
+    expect(M.textoCodigoEntregadoGrupo(sol(), "11:30", 90)).toBe(
+      "Código entregado al cliente de n.º 12 a las 11:30: 90 min desde la solicitud.",
+    );
+  });
+});
+
 describe("plantillas del cliente", () => {
   it("ofertaCliente calcula como el lienzo", () => {
     const o = ofertaCliente(sol(), { porPersona: 803.5, instrucciones: INSTR });
@@ -132,6 +148,12 @@ const ARGS_GRUPO: Record<string, (s: SolicitudFila) => unknown[]> = {
   textoPreguntaGrupo: (s) => [s, PREGUNTA],
   textoPagoGrupo: (s) => [s],
   textoEsperaGrupo: (s) => [s, 15],
+  textoPasoGrupo: (s) => [s, "precio", "No compensa"],
+  textoVistaPreviaGrupo: () => ["Tu oferta\nTotal: 1.607 €"],
+  textoNoLoEnvioGrupo: () => [["porcentaje", "telefono", "correo", "usuario", "enlace"]],
+  textoNoCompensaGrupo: () => [22, 30],
+  textoHechoGrupo: (s) => [s, "oferta"],
+  textoCodigoEntregadoGrupo: (s) => [s, "11:30", 90],
 };
 
 type Plantillas = typeof import("@/lib/vuelos/plantillas");
@@ -191,8 +213,8 @@ describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, val
     const M = await cargar(valores);
     const { grupo, cliente, sinClasificar } = barrer(M, sol());
     expect(sinClasificar).toEqual([]);
-    expect(grupo.length).toBe(4);
-    expect(cliente.length).toBe(10);
+    expect(grupo.length).toBe(10);
+    expect(cliente.length).toBe(16);
   });
   it("ningún texto del grupo lleva nombre, chat ni hash", async () => {
     const M = await cargar(valores);

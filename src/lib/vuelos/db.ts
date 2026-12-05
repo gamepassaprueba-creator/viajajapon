@@ -1,7 +1,7 @@
 import type { D1Database } from "./entorno";
-import type { AvisoFila, BorradorFila, MensajeFila, SolicitudFila } from "./tipos";
+import type { AvisoFila, BorradorEstado, BorradorFila, MensajeFila, SolicitudFila } from "./tipos";
 
-export type { AvisoFila, BorradorFila, MensajeFila, SolicitudFila };
+export type { AvisoFila, BorradorEstado, BorradorFila, MensajeFila, SolicitudFila };
 
 const COLUMNAS_SOLICITUD = [
   "token", "aviso_id", "ida", "vuelta", "personas", "nombre", "precio_iberia", "estado", "oferta_pp", "oferta_total",
@@ -84,6 +84,29 @@ export function actualizarSolicitud(
   return actualizarCampos(db, "solicitudes", EDITABLES_SOLICITUD, id, { actualizado: new Date().toISOString(), ...cambios });
 }
 
+/**
+ * Cambia el estado solo si ahora está en uno de `de` (y aplica `cambios` a la vez). Devuelve si cambió:
+ * dos pulsaciones del mismo botón no pueden hacer la acción dos veces.
+ */
+export async function cambiarEstadoSolicitud(
+  db: D1Database,
+  id: number,
+  de: readonly string[],
+  a: string,
+  cambios: Partial<Omit<SolicitudFila, "id" | "token" | "creado" | "estado">> = {},
+): Promise<boolean> {
+  const campos: Record<string, unknown> = { actualizado: new Date().toISOString(), ...cambios, estado: a };
+  const claves = Object.keys(campos);
+  for (const c of claves) if (!EDITABLES_SOLICITUD.has(c)) throw new Error(`columna no editable: ${c}`);
+  const r = await db
+    .prepare(
+      `UPDATE solicitudes SET ${claves.map((c) => `${c} = ?`).join(", ")} WHERE id = ? AND estado IN (${de.map(() => "?").join(", ")})`,
+    )
+    .bind(...claves.map((c) => valoresNulos(campos[c])), id, ...de)
+    .run();
+  return (r.meta.changes ?? 0) > 0;
+}
+
 /** Solicitudes que llevan esperando desde `antesDe` o antes y todavía sin avisar al titular. */
 export async function solicitudesEsperando(db: D1Database, antesDe: string): Promise<SolicitudFila[]> {
   const { results } = await db
@@ -152,6 +175,14 @@ export function guardarMensajeEquipo(
   return insertarMensaje(db, solicitudId, "equipo", tipo, texto, creado);
 }
 
+/** Último mensaje del equipo de la solicitud (anterior al id `antesDe`, si se da). */
+export function ultimoMensajeEquipo(db: D1Database, solicitudId: number, antesDe?: number): Promise<MensajeFila | null> {
+  return db
+    .prepare("SELECT * FROM mensajes WHERE solicitud_id = ? AND de = 'equipo' AND id < ? ORDER BY id DESC LIMIT 1")
+    .bind(solicitudId, antesDe ?? Number.MAX_SAFE_INTEGER)
+    .first<MensajeFila>();
+}
+
 export async function mensajesDesde(db: D1Database, solicitudId: number, desdeId: number): Promise<MensajeFila[]> {
   const { results } = await db
     .prepare("SELECT * FROM mensajes WHERE solicitud_id = ? AND id > ? ORDER BY id")
@@ -188,4 +219,23 @@ export function actualizarBorrador(
   cambios: Partial<Pick<BorradorFila, "paso" | "datos" | "pregunta_msg_id" | "vista_msg_id" | "estado">>,
 ): Promise<void> {
   return actualizarCampos(db, "borradores", EDITABLES_BORRADOR, id, cambios);
+}
+
+export function borradorPorId(db: D1Database, id: number): Promise<BorradorFila | null> {
+  return db.prepare("SELECT * FROM borradores WHERE id = ?").bind(id).first<BorradorFila>();
+}
+
+/** Pasa el borrador de `de` a `a` solo si sigue en `de`; devuelve si cambió (para actuar una sola vez). */
+export async function cambiarEstadoBorrador(db: D1Database, id: number, de: BorradorEstado, a: BorradorEstado): Promise<boolean> {
+  const r = await db.prepare("UPDATE borradores SET estado = ? WHERE id = ? AND estado = ?").bind(a, id, de).run();
+  return (r.meta.changes ?? 0) > 0;
+}
+
+/** Descarta los borradores abiertos o en vista previa de ese tipo (sus botones dejan de valer). */
+export async function descartarBorradores(db: D1Database, solicitudId: number, tipo: string): Promise<number> {
+  const r = await db
+    .prepare("UPDATE borradores SET estado = 'descartado' WHERE solicitud_id = ? AND tipo = ? AND estado IN ('abierto', 'vista')")
+    .bind(solicitudId, tipo)
+    .run();
+  return r.meta.changes ?? 0;
 }

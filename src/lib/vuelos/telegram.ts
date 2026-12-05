@@ -93,3 +93,19 @@ export function crearTelegram(token: string): Telegram {
     },
   };
 }
+
+// ---------- Lo que llega al webhook (solo los campos que usa el bot) ----------
+
+export type TelegramChat = { id: number | string; type?: string };
+export type TelegramFoto = { file_id: string; width?: number; height?: number; file_size?: number };
+export type TelegramMensaje = {
+  message_id: number;
+  chat: TelegramChat;
+  from?: { id: number; is_bot?: boolean };
+  text?: string;
+  photo?: TelegramFoto[];
+  document?: { file_id: string; mime_type?: string };
+  reply_to_message?: { message_id: number };
+};
+export type TelegramBoton = { id: string; data?: string; message?: TelegramMensaje };
+export type TelegramUpdate = { update_id?: number; message?: TelegramMensaje; callback_query?: TelegramBoton };

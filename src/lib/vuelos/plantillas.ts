@@ -1,5 +1,5 @@
 import { VUELOS_CAMPO_CODIGO_IBERIA, VUELOS_VALIDEZ_OFERTA, calcularEstimado, euros } from "@/data/vuelos";
-import { limpiarDeCliente } from "./filtro";
+import { limpiarDeCliente, type Motivo } from "./filtro";
 import type { SolicitudFila } from "./tipos";
 
 /** Tarjeta de oferta que ve el cliente (se guarda como JSON en `mensajes.texto`). */
@@ -92,6 +92,65 @@ export function textoEsperaGrupo(s: SolicitudFila, minutos = 15): string {
   return `n.º ${s.id} lleva ${minutos} min sin respuesta. Al cliente le he dicho que lo estamos mirando.`;
 }
 
+/** Lo que el bot pide al grupo en cada paso (con respuesta forzada). */
+export type PasoGrupo = "precio_iberia" | "precio" | "instrucciones" | "codigo" | "respuesta";
+
+const PREGUNTAS_GRUPO: Record<PasoGrupo, string> = {
+  precio_iberia: "precio de Iberia por persona en euros",
+  precio: "precio final por persona en euros",
+  instrucciones: "instrucciones de pago",
+  codigo: "código",
+  respuesta: "respuesta al cliente",
+};
+
+/** «n.º 12 · precio final por persona en euros», con un aviso delante si se vuelve a preguntar. */
+export function textoPasoGrupo(s: SolicitudFila, paso: PasoGrupo, aviso?: string): string {
+  return `${aviso ? `${aviso}\n` : ""}n.º ${s.id} · ${PREGUNTAS_GRUPO[paso]}`;
+}
+
+/** `textoCliente` es exactamente lo que recibirá el cliente (ya pasado por el filtro). */
+export function textoVistaPreviaGrupo(textoCliente: string): string {
+  return `Vista previa de lo que verá el cliente:\n\n${textoCliente}`;
+}
+
+const MOTIVOS_GRUPO: Record<Motivo, string> = {
+  porcentaje: "un porcentaje",
+  telefono: "un teléfono",
+  correo: "un correo",
+  usuario: "un @usuario",
+  enlace: "un enlace",
+};
+
+export function textoNoLoEnvioGrupo(motivos: Motivo[]): string {
+  const p = motivos.map((m) => MOTIVOS_GRUPO[m] ?? m);
+  const lista = p.length > 1 ? `${p.slice(0, -1).join(", ")} y ${p.at(-1)}` : (p[0] ?? "algo que no puede ir");
+  return `No lo envío: lleva ${lista}. Escríbelo otra vez.`;
+}
+
+export function textoNoCompensaGrupo(ahorro: number, minimo: number): string {
+  return `No compensa: el ahorro sería de ${euros(Math.max(0, ahorro))}; mínimo ${euros(minimo)}.`;
+}
+
+export type HechoGrupo = "oferta" | "respuesta" | "sinPlazas" | "noLlega";
+
+export function textoHechoGrupo(s: SolicitudFila, que: HechoGrupo): string {
+  switch (que) {
+    case "oferta":
+      return `Oferta enviada al cliente de n.º ${s.id}.`;
+    case "respuesta":
+      return `Respuesta enviada al cliente de n.º ${s.id}.`;
+    case "sinPlazas":
+      return `n.º ${s.id}: le he dicho al cliente que ahora no hay plazas.`;
+    case "noLlega":
+      return `n.º ${s.id}: le he pedido al cliente que mande el justificante otra vez.`;
+  }
+}
+
+/** `hora` en Madrid (HH:MM); `minutos` desde que se creó la solicitud. */
+export function textoCodigoEntregadoGrupo(s: SolicitudFila, hora: string, minutos: number): string {
+  return `Código entregado al cliente de n.º ${s.id} a las ${hora}: ${minutos} min desde la solicitud.`;
+}
+
 // ---------- Textos para el cliente: siempre «el equipo de ViajaJapón» ----------
 
 export const TEXTOS_CLIENTE = {
@@ -103,6 +162,13 @@ export const TEXTOS_CLIENTE = {
   noLlega:
     "Todavía no nos consta el pago. Comprueba que lo has hecho tal como indica la oferta y mándanos el justificante otra vez.",
   pagoRecibido: (s: SolicitudFila) => `Recibido, ${s.nombre}. Lo comprobamos y te mandamos el código aquí.`,
+  telegramEnlazado: "Hecho: a partir de ahora también te escribimos aquí.",
+  // Respuestas fijas del chat privado de Telegram (no llevan datos de ninguna solicitud).
+  sinSolicitud: "Para hablar con nosotros entra en viajajapon.com/vuelos-a-japon",
+  comoFoto: "Mándalo como foto, por favor.",
+  sinOfertaPendiente: "Todavía no hay una oferta pendiente de pago.",
+  reintentar: "No nos ha llegado bien. Prueba otra vez en un momento.",
+  mensajeLargo: "Es demasiado largo: escríbelo en menos de 1.000 caracteres.",
   /** `apertura` ya viene escrita en español («mañana a las 9:00»); darle formato es cosa de quien llama. */
   fueraDeHorario: (apertura: string) => `Ahora mismo estamos fuera de horario. Te respondemos ${apertura}.`,
 };
