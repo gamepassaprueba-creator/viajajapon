@@ -1,4 +1,4 @@
-import { VUELOS_CAPTURA_MAX } from "@/data/vuelos";
+import { VUELOS_JUSTIFICANTE_MAX } from "@/data/vuelos";
 import { solicitudPorToken } from "@/lib/vuelos/db";
 import { justificanteDeCliente } from "@/lib/vuelos/servicio";
 import { apagado, depsVuelos, json, noExiste, origenPermitido, prohibido, respuestaError } from "@/lib/vuelos/web";
@@ -7,7 +7,7 @@ import { apagado, depsVuelos, json, noExiste, origenPermitido, prohibido, respue
 type Contexto = { params: Promise<{ token: string }> };
 
 const RE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
-const MAX_CUERPO = VUELOS_CAPTURA_MAX + 64 * 1024;
+const MAX_CUERPO = VUELOS_JUSTIFICANTE_MAX + 64 * 1024;
 
 export async function POST(req: Request, { params }: Contexto) {
   if (!origenPermitido(req)) return prohibido();

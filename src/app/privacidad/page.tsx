@@ -44,13 +44,15 @@ export default function Page() {
             nuestro interés legítimo en atender consultas y correcciones.
           </li>
           <li>
-            <strong>Solicitudes de vuelos:</strong> si pides que te mejoremos el precio de un vuelo, tratamos
-            tu nombre, la forma de contacto que elijas (WhatsApp, Telegram o correo), los datos del viaje y, si
-            la adjuntas, la captura del vuelo, para estudiar tu solicitud y contestarte. Base legal: tu{" "}
-            <strong>consentimiento</strong>, que das al enviar el formulario. Pasamos la solicitud completa
-            (también tu nombre y tu contacto) al colaborador que vende el código de descuento, BoletoX25 PLC,
-            empresa de Malta (Unión Europea), para que sea él quien te escriba con el precio y el código. No
-            guardamos la solicitud en ningún servidor nuestro.
+            <strong>Solicitudes de vuelos:</strong> si nos pides precio de un vuelo por el chat de la web o
+            por Telegram, guardamos cuántas personas viajáis, las fechas, el nombre de pila que nos des, la
+            conversación con nosotros, la imagen del justificante de pago si la subes y, si eliges seguir por
+            Telegram, el identificador de ese chat para poder contestarte. Lo usamos solo para atender tu
+            solicitud. Base legal: tu <strong>solicitud</strong> (art. 6.1.b RGPD, medidas previas a un
+            contrato a petición tuya). La imagen del justificante se envía a quien cobra el código de
+            descuento, BoletoX25 PLC, empresa de Malta (Unión Europea), para comprobar el pago; puede
+            contener los datos que aparezcan en ella. A BoletoX25 PLC no le damos tu nombre, ni tu teléfono,
+            ni tu correo, ni tu usuario de Telegram. No pedimos teléfono ni correo.
           </li>
           <li>
             <strong>Analítica (Google Analytics 4):</strong> solo si la aceptas, medimos de forma
@@ -69,7 +71,8 @@ export default function Page() {
         <h2 className="text-2xl font-bold text-fg mt-8">Proveedores que tratan datos por nuestra cuenta</h2>
         <ul className="list-disc pl-6 space-y-2">
           <li>
-            <strong>Cloudflare, Inc.</strong> — alojamiento y entrega de la web.{" "}
+            <strong>Cloudflare, Inc.</strong> — alojamiento y entrega de la web, y base de datos donde se
+            guardan las solicitudes de vuelos.{" "}
             <a
               href="https://www.cloudflare.com/privacypolicy/"
               target="_blank"
@@ -94,8 +97,8 @@ export default function Page() {
             .
           </li>
           <li>
-            <strong>Telegram (Telegram FZ-LLC)</strong> — recepción de las solicitudes de vuelos: el
-            formulario se entrega como mensaje privado al titular, que se lo reenvía al colaborador, y no se guarda en la web.{" "}
+            <strong>Telegram (Telegram FZ-LLC)</strong> — atención de las solicitudes de vuelos: el equipo
+            las recibe y contesta por Telegram y, si lo eliges, la conversación contigo sigue allí.{" "}
             <a
               href="https://telegram.org/privacy"
               target="_blank"
@@ -151,8 +154,9 @@ export default function Page() {
           Tus datos de suscripción se conservarán hasta que solicites la baja. Puedes darte de baja
           en cualquier momento haciendo clic en el enlace que aparece al final de cada correo. Los
           correos de contacto se conservan el tiempo necesario para atender la consulta. Las solicitudes de
-          vuelos se borran a los 6 meses, salvo que compres el código, en cuyo caso guardamos la referencia y
-          los datos del vuelo el tiempo que exija la normativa fiscal. Los datos
+          vuelos (con su conversación y el justificante) se borran solas a los 30 días de la última
+          actividad; si quieres que las borremos antes, escríbenos a info@viajajapon.com.
+          Los datos
           de Google Analytics se conservan según la retención configurada en la herramienta (como
           máximo 14 meses) y las cookies <code>_ga</code> caducan a los 2 años. Tu elección sobre la
           analítica se guarda en tu navegador durante 12 meses; pasado ese plazo te la volvemos a
@@ -180,7 +184,7 @@ export default function Page() {
           .
         </p>
 
-        <p className="text-xs text-fg-muted mt-8">Última actualización: 21 de noviembre de 2026.</p>
+        <p className="text-xs text-fg-muted mt-8">Última actualización: 7 de diciembre de 2026.</p>
       </div>
     </article>
   );

@@ -3,7 +3,7 @@ import { hoyMadrid } from "./fecha";
 
 export type Horario = { inicio: number; fin: number };
 
-/** Mientras el titular no fije el horario de Boletox (VUELOS_HORARIO = null), se atiende de 9:00 a 22:00. */
+/** Mientras el titular no fije el horario del colaborador (VUELOS_HORARIO = null), se atiende de 9:00 a 22:00. */
 export const HORARIO_PROVISIONAL: Horario = { inicio: 9, fin: 22 };
 
 const MINUTO = 60_000;

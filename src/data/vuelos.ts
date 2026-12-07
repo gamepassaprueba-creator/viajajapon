@@ -1,82 +1,34 @@
 /**
- * Servicio «Te mejoramos el vuelo a Japón» (acuerdo con un colaborador que vende códigos de
- * descuento de Iberia; el lector compra el vuelo a su nombre en iberia.com).
+ * Servicio de vuelos directos a Japón: el lector ve en /vuelos-a-japon los vuelos de Iberia con fecha y
+ * precio, pide el suyo por el chat de la web o por Telegram, paga el código de descuento a quien lo vende
+ * y compra el billete a su nombre en iberia.com.
  *
- * El servicio está APAGADO mientras GET /api/vuelos no diga lo contrario: hace falta
- * VUELOS_ACTIVO=1 y el bot de avisos configurado (TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID).
- * El colaborador recibe la solicitud con el nombre y el contacto del lector y es quien le escribe.
- * Las solicitudes llegan solo al titular por Telegram y él se las reenvía al colaborador.
- * Plan completo: marketing/planes/plan-vuelos-boletox-2026-11-16.md
- * (privado, fuera del repositorio).
+ * Apagado mientras VUELOS_ACTIVO no sea "1" (con la base D1 y el bot de Telegram configurados): la web
+ * enseña la campaña con los botones en pausa y las API responden 503. GET /api/vuelos/ofertas lo dice.
  */
-export const VUELOS = {
-  /** Plazo de respuesta que se promete al lector, en horas. */
-  respuestaHoras: 24,
-  /** Horas que la oferta mantiene el precio una vez enviada. */
-  validezHoras: 24,
-  /** Quién vende el código y atiende al lector. Sin nombre, la página muestra «pendiente de confirmar». */
-  colaborador: { nombre: "BoletoX25 PLC", pais: "Malta", nif: "" },
-  /** WhatsApp público en formato internacional sin «+» ni espacios (p. ej. "34600000000"). Vacío = sin botón. */
-  whatsapp: "",
-  /** Usuario público de Telegram sin «@». Vacío = sin botón. */
-  telegram: "",
-} as const;
+export const VUELOS_COLABORADOR = { nombre: "BoletoX25 PLC", pais: "Malta" } as const;
 
-/** Mensaje que se abre ya escrito en WhatsApp o Telegram. */
-export const VUELOS_MENSAJE_DIRECTO =
-  "Hola, quiero que me mejoréis el precio de un vuelo a Japón.\n" +
-  "Salgo de: \nFechas (ida y vuelta): \nPersonas: \nMaletas por persona: \nPrecio que he visto y dónde: ";
-
-export function whatsappHref() {
-  return VUELOS.whatsapp ? `https://wa.me/${VUELOS.whatsapp}?text=${encodeURIComponent(VUELOS_MENSAJE_DIRECTO)}` : null;
-}
-export function telegramHref() {
-  return VUELOS.telegram ? `https://t.me/${VUELOS.telegram}` : null;
-}
-
-export const VUELOS_ORIGENES = ["Madrid", "Barcelona"] as const;
-export const VUELOS_DESTINOS = ["Tokio", "Osaka", "Me da igual"] as const;
-export const VUELOS_FLEXIBILIDAD = ["Fechas fijas", "Puedo mover 3 días", "Soy flexible"] as const;
-export const VUELOS_CLASES = ["Turista", "Turista Premium", "Business"] as const;
-export const VUELOS_VISTO_EN = ["iberia.com", "Skyscanner", "Google Flights", "Otro sitio"] as const;
-export const VUELOS_PRIORIDAD = ["Vuelo directo", "El precio", "Las maletas"] as const;
-export const VUELOS_CANALES = ["WhatsApp", "Telegram", "Correo"] as const;
-export const VUELOS_MALETAS = ["1", "2", "3 o más"] as const;
-
-/** Tamaño máximo de la captura (bytes). */
-export const VUELOS_CAPTURA_MAX = 5 * 1024 * 1024;
-export const VUELOS_CAPTURA_TIPOS = ["image/jpeg", "image/png", "image/webp"] as const;
+/** Justificante de pago que sube el cliente: tamaño máximo (bytes) y tipos admitidos. */
+export const VUELOS_JUSTIFICANTE_MAX = 5 * 1024 * 1024;
+export const VUELOS_JUSTIFICANTE_TIPOS = ["image/jpeg", "image/png", "image/webp"] as const;
 
 /**
- * Precio estimado del formulario (fase 1, diseño «VuelosEstimado» del lienzo): el lector escribe lo
- * que le sale en iberia.com y ve al momento lo que pagaría con el colaborador. Con `null` la caja
- * no se muestra. Ejemplos:
- *   Solo ahorro neto: { descuento: 0.05, codigo: null, ahorroMinimo: 30 }
- *   Con desglose:     { descuento: 0.1, codigo: { tipo: "porcentaje", valor: 0.045 }, ahorroMinimo: 30 }
+ * Precio «con nosotros ≈» que se enseña junto al de Iberia: el ahorro neto, por lo bajo, para que la
+ * oferta real nunca sea peor que lo enseñado. Por debajo del ahorro mínimo la salida no se enseña.
  */
 export type ReglaEstimado = {
-  /** Con `codigo`, descuento del código sobre el total de Iberia; sin él, ahorro neto que se enseña. */
+  /** Ahorro neto sobre el precio de Iberia (0.05 = 5 %). */
   descuento: number;
-  /** Lo que paga el lector por el código (% del total de Iberia o importe fijo). `null` = no se enseña el desglose. */
-  codigo: { tipo: "porcentaje"; valor: number } | { tipo: "fijo"; valor: number; porPersona: boolean } | null;
-  /** Por debajo de este ahorro neto (en euros) se dice que el código no compensa. */
+  /** Ahorro mínimo en euros para que compense. */
   ahorroMinimo: number;
 };
 
-/**
- * Regla del titular (22-nov-2026): el código es de hasta un 10 %; al cliente se le mejora un 5-6 % y
- * el resto se reparte entre el colaborador y ViajaJapón. Se enseña solo el ahorro neto, por lo bajo
- * (5 %), para que la oferta real nunca sea peor que la estimación. Ni el 10 % ni el reparto salen en la web.
- */
-export const VUELOS_ESTIMADO: ReglaEstimado | null = { descuento: 0.05, codigo: null, ahorroMinimo: 30 };
+export const VUELOS_ESTIMADO: ReglaEstimado | null = { descuento: 0.05, ahorroMinimo: 30 };
 
 export type Estimado = {
   precio: number;
-  descuento: number;
-  coste: number;
   total: number;
   porPersona: number;
-  precioPorPersona: number;
   ahorro: number;
   compensa: boolean;
 };
@@ -90,22 +42,16 @@ export function leerPrecio(texto: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** Cuenta del precio estimado con la regla del colaborador; null sin regla o sin precio válido. */
+/** Precio con nosotros a partir del de Iberia; null sin regla o sin precio válido. */
 export function calcularEstimado(precioTexto: string, personas: number, regla: ReglaEstimado | null = VUELOS_ESTIMADO): Estimado | null {
   const precio = leerPrecio(precioTexto);
   if (!regla || precio === null || personas < 1) return null;
-  const descuento = Math.round(precio * regla.descuento);
-  const c = regla.codigo;
-  const coste = c ? Math.round(c.tipo === "porcentaje" ? precio * c.valor : c.valor * (c.porPersona ? personas : 1)) : 0;
-  const total = Math.round(precio - descuento + coste);
+  const total = Math.round(precio - Math.round(precio * regla.descuento));
   const ahorro = Math.round(precio - total);
   return {
     precio: Math.round(precio),
-    descuento,
-    coste,
     total,
     porPersona: Math.round(total / personas),
-    precioPorPersona: Math.round(precio / personas),
     ahorro,
     compensa: ahorro >= regla.ahorroMinimo,
   };

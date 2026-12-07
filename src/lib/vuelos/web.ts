@@ -2,7 +2,7 @@ import { crearTelegram } from "./telegram";
 import { entornoVuelos, vuelosActivo } from "./entorno";
 import { ErrorVuelos, type CodigoError, type Deps } from "./servicio";
 
-// Orígenes desde los que se aceptan POST (misma lista que el formulario antiguo de /api/vuelos).
+// Orígenes desde los que se aceptan POST.
 const ORIGENES_PERMITIDOS = new Set([
   "https://viajajapon.com",
   "http://localhost:3000",

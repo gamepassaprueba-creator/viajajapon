@@ -1,4 +1,4 @@
-import { VUELOS_AVISO_MAX_DIAS, VUELOS_CAPTURA_MAX, VUELOS_CAPTURA_TIPOS, calcularEstimado } from "@/data/vuelos";
+import { VUELOS_AVISO_MAX_DIAS, VUELOS_JUSTIFICANTE_MAX, VUELOS_JUSTIFICANTE_TIPOS, calcularEstimado } from "@/data/vuelos";
 import * as db from "./db";
 import type { D1Database, VuelosEnv } from "./entorno";
 import { hoyMadrid } from "./fecha";
@@ -191,8 +191,8 @@ export async function mensajeDeCliente(deps: Deps, s: SolicitudFila, texto: stri
 export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archivo: Blob | string): Promise<void> {
   if (s.estado !== "ofertada") throw new ErrorVuelos("estado");
   if (typeof archivo !== "string") {
-    const tipos: readonly string[] = VUELOS_CAPTURA_TIPOS;
-    if (!tipos.includes(archivo.type) || archivo.size < 1 || archivo.size > VUELOS_CAPTURA_MAX) throw new ErrorVuelos("datos");
+    const tipos: readonly string[] = VUELOS_JUSTIFICANTE_TIPOS;
+    if (!tipos.includes(archivo.type) || archivo.size < 1 || archivo.size > VUELOS_JUSTIFICANTE_MAX) throw new ErrorVuelos("datos");
   } else if (!archivo) throw new ErrorVuelos("datos");
 
   // Primero el cambio de estado, condicional: si la solicitud ya no está en «ofertada» (ya hay otro pago en

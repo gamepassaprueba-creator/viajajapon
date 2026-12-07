@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, Image as ImageIcon, Paperclip, Send } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { VUELOS_BOT_TELEGRAM, VUELOS_CAPTURA_MAX, VUELOS_CAPTURA_TIPOS, VUELOS_FOTOS_TEMPORADA, euros } from "@/data/vuelos";
+import { VUELOS_BOT_TELEGRAM, VUELOS_JUSTIFICANTE_MAX, VUELOS_JUSTIFICANTE_TIPOS, VUELOS_FOTOS_TEMPORADA, euros } from "@/data/vuelos";
 import type { OfertaVisible } from "@/lib/vuelos/ofertas";
 import type { MensajeCodigo, MensajeOferta } from "@/lib/vuelos/plantillas";
 import { RUTA_POR_DEFECTO, fechasCortas } from "@/lib/vuelos/plantillas";
@@ -446,8 +446,8 @@ export function ChatVuelos({ inicio, token: tokenInicial, modo = "panel", onCerr
   async function subirJustificante(f: File) {
     if (!token) return;
     setError(null);
-    const tipos: readonly string[] = VUELOS_CAPTURA_TIPOS;
-    if (!tipos.includes(f.type) || f.size > VUELOS_CAPTURA_MAX) {
+    const tipos: readonly string[] = VUELOS_JUSTIFICANTE_TIPOS;
+    if (!tipos.includes(f.type) || f.size > VUELOS_JUSTIFICANTE_MAX) {
       setError("Manda una imagen (JPG, PNG o WebP) de menos de 5 MB.");
       return;
     }
@@ -748,7 +748,7 @@ export function ChatVuelos({ inicio, token: tokenInicial, modo = "panel", onCerr
           <input
             ref={archivo}
             type="file"
-            accept={VUELOS_CAPTURA_TIPOS.join(",")}
+            accept={VUELOS_JUSTIFICANTE_TIPOS.join(",")}
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];

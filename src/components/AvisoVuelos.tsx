@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Plane, X } from "lucide-react";
 import { readAnalyticsConsent, trackEvent } from "@/lib/analytics";
+import { cargarCampana } from "@/components/vuelos/campana";
 import { AvionRuta } from "./AvionRuta";
 
 // Aviso discreto del servicio de vuelos en los itinerarios (diseño «Aviso de vuelos en los
@@ -12,7 +13,7 @@ import { AvionRuta } from "./AvionRuta";
 // - solo aparece tras leer un tercio de la página, nunca al entrar;
 // - nunca mientras el banner de cookies esté sin contestar;
 // - si el lector lo cierra o pulsa el botón, no vuelve a salir en 14 días;
-// - con el servicio apagado (GET /api/vuelos → available: false) no aparece.
+// - con el servicio apagado (GET /api/vuelos/ofertas → activo: false) no aparece.
 
 const CLAVE = "vj-aviso-vuelos";
 const PAUSA_MS = 14 * 24 * 3600 * 1000;
@@ -48,14 +49,11 @@ export function AvisoVuelos() {
       if (readAnalyticsConsent() === null) return;
       hecho = true;
       window.removeEventListener("scroll", comprobar);
-      fetch("/api/vuelos", { cache: "no-store" })
-        .then(async (res) => (res.ok ? ((await res.json()) as { available?: boolean }).available === true : false))
-        .then((ok) => {
-          if (!ok) return;
-          setVisible(true);
-          trackEvent("vuelos_aviso_view");
-        })
-        .catch(() => {});
+      void cargarCampana().then(({ activo }) => {
+        if (!activo) return;
+        setVisible(true);
+        trackEvent("vuelos_aviso_view");
+      });
     };
 
     window.addEventListener("scroll", comprobar, { passive: true });
@@ -84,9 +82,9 @@ export function AvisoVuelos() {
         <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-[#e1352e]">
           <Plane className="h-5 w-5 text-white" strokeWidth={2.5} />
         </span>
-        <Link href="/vuelos-a-japon" onClick={ir} className="flex flex-col gap-0.5 text-[#0a0a0a]">
+        <Link href="/vuelos-a-japon#ofertas" onClick={ir} className="flex flex-col gap-0.5 text-[#0a0a0a]">
           <b className="text-sm leading-tight">¿Vas a viajar a Japón?</b>
-          <span className="text-xs leading-snug text-[#333]">Te mejoramos el precio de tu vuelo con Iberia →</span>
+          <span className="text-xs leading-snug text-[#333]">Vuelos directos a Tokio más baratos →</span>
         </Link>
         <button type="button" onClick={cerrar} aria-label="Cerrar el aviso" className="flex h-9 w-9 items-center justify-center border-2 border-[#0a0a0a] bg-white">
           <X className="h-4 w-4" strokeWidth={3} />
@@ -110,14 +108,14 @@ export function AvisoVuelos() {
         <div className="flex flex-col gap-2.5 p-4">
           <b className="text-[19px] leading-tight">¿Pensando en viajar a Japón?</b>
           <p className="text-sm leading-normal text-[#333]">
-            Te mejoramos el precio de tu vuelo directo Madrid–Tokio con Iberia. Respuesta en menos de 24 h.
+            Mira las próximas salidas del directo Madrid–Tokio de Iberia con nuestro precio. Te contestamos en menos de 1 hora.
           </p>
           <Link
-            href="/vuelos-a-japon"
+            href="/vuelos-a-japon#ofertas"
             onClick={ir}
             className="flex min-h-11 items-center justify-center border-[3px] border-[#0a0a0a] bg-[#e1352e] font-mono text-xs font-bold uppercase text-white"
           >
-            Ver cómo funciona →
+            Mira los precios →
           </Link>
           <span className="text-[11px] text-[#555]">Si lo cierras, no vuelve a salir en 14 días.</span>
         </div>

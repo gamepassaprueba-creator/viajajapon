@@ -1,48 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ChatVuelos, tokenGuardado, type InicioChat } from "@/components/vuelos/ChatVuelos";
+import { fechasConDia, useCampana, vistoEl } from "@/components/vuelos/campana";
 import { euros } from "@/data/vuelos";
 import type { OfertaVisible } from "@/lib/vuelos/ofertas";
 
-// Piezas de cliente de la página de campaña: las ofertas de los avisos (GET /api/vuelos/ofertas, una vez
-// por página), el precio «desde» del banner, los botones que abren el chat y el propio chat.
-
-type Campana = { cargado: boolean; activo: boolean; ofertas: OfertaVisible[]; desde: number | null };
-const INICIAL: Campana = { cargado: false, activo: false, ofertas: [], desde: null };
-
-let campana = INICIAL;
-let pedida = false;
-const oyentes = new Set<() => void>();
-
-function avisar(c: Campana) {
-  campana = c;
-  for (const f of oyentes) f();
-}
-
-function cargar() {
-  if (pedida) return;
-  pedida = true;
-  fetch("/api/vuelos/ofertas")
-    .then((r) => r.json() as Promise<Partial<Campana>>)
-    .then((d) =>
-      avisar({ cargado: true, activo: Boolean(d.activo), ofertas: Array.isArray(d.ofertas) ? d.ofertas : [], desde: d.desde ?? null }),
-    )
-    .catch(() => avisar({ ...INICIAL, cargado: true }));
-}
-
-function suscribir(f: () => void) {
-  oyentes.add(f);
-  cargar();
-  return () => {
-    oyentes.delete(f);
-  };
-}
-
-function useCampana(): Campana {
-  return useSyncExternalStore(suscribir, () => campana, () => INICIAL);
-}
+// Piezas de cliente de la página de campaña: el precio «desde» del banner, las ofertas de los avisos,
+// los botones que abren el chat y el propio chat. Los datos vienen de `useCampana` (una petición por página).
 
 // ---------- abrir el chat desde cualquier botón ----------
 
@@ -96,30 +62,6 @@ export function PrecioDesde() {
 }
 
 // ---------- tarjetas de ofertas ----------
-
-const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const MESES_LARGOS = [
-  "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
-];
-
-function dia(f: string): { d: number; m: number; s: number } {
-  const [y, m, d] = f.split("-").map(Number);
-  return { d, m: m - 1, s: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
-}
-
-/** "2026-12-06", "2026-12-14" → "Dom 6 dic – lun 14 dic" */
-function fechasConDia(ida: string, vuelta: string): string {
-  const a = dia(ida);
-  const b = dia(vuelta);
-  const t = `${DIAS[a.s]} ${a.d} ${MESES[a.m]} – ${DIAS[b.s]} ${b.d} ${MESES[b.m]}`;
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
-
-function vistoEl(f: string): string {
-  const { d, m } = dia(f);
-  return `Precio de Iberia visto el ${d} de ${MESES_LARGOS[m]}`;
-}
 
 function TarjetaOferta({ o, activo }: { o: OfertaVisible; activo: boolean }) {
   return (

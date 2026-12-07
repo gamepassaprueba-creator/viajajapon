@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Clock, CreditCard, MessageSquare, Plane, ShieldCheck, type LucideIcon } from "lucide-react";
 import { FAQ } from "@/components/mdx";
-import { VUELOS } from "@/data/vuelos";
+import { VUELOS_COLABORADOR } from "@/data/vuelos";
 import { horarioVigente } from "@/lib/vuelos/horario";
 import { withSocial } from "@/lib/seo";
 import { BotonChat, ChatHost, Ofertas, PrecioDesde } from "./Campana";
@@ -64,7 +64,7 @@ const DESTINOS = [
   },
 ];
 
-const { nombre: COLABORADOR, pais: PAIS } = VUELOS.colaborador;
+const { nombre: COLABORADOR, pais: PAIS } = VUELOS_COLABORADOR;
 
 const PREGUNTAS = [
   {
