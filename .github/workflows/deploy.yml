@@ -125,6 +125,18 @@ jobs:
           # /api/suscribir. Ponerla a 1 solo cuando existan los secrets de MailerLite en el Worker.
           NEXT_PUBLIC_NEWSLETTER_ENABLED: ${{ vars.NEWSLETTER_ENABLED }}
 
+      - name: Migraciones de la base de datos D1 (vuelos)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Mientras wrangler.jsonc lleve el id marcador no hay base real: se omite sin romper el deploy.
+          if grep -q '00000000-0000-0000-0000-000000000000' wrangler.jsonc; then
+            echo "::warning title=D1 sin configurar::database_id de viajajapon-vuelos sigue siendo el marcador; migraciones omitidas."
+          else
+            npx wrangler d1 migrations apply viajajapon-vuelos --remote
+          fi
+
       - name: Deploy a Cloudflare
         run: npx opennextjs-cloudflare deploy
         env:

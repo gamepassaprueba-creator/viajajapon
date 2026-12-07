@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+// Da a `next dev` los bindings locales de wrangler.jsonc (D1) vía getCloudflareContext.
+initOpenNextCloudflareForDev();
 
 const nextConfig: NextConfig = {
   images: {
@@ -63,7 +67,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-
-// Nota: si en el futuro se accede a bindings de Cloudflare (KV/R2/etc.) desde el código,
-// añadir aquí `initOpenNextCloudflareForDev()` de "@opennextjs/cloudflare" para `next dev`.
-// Ahora no se usa (todo va por process.env + fetch), así que se omite para no lanzar workerd en dev.
