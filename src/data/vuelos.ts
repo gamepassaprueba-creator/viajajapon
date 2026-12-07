@@ -174,5 +174,8 @@ export const VUELOS_HORARIO: { inicio: number; fin: number } | null = null;
 /** Cuánto dura la oferta, tal como se escribe en la tarjeta («24 h»). `null` = no se dice. */
 export const VUELOS_VALIDEZ_OFERTA: string | null = null;
 
+/** Usuario del bot de Telegram (enlace «Seguir por Telegram» del chat: t.me/<bot>?start=<token>). */
+export const VUELOS_BOT_TELEGRAM = "viajajaponbot";
+
 /** Cómo se llama la casilla del código en iberia.com. `null` = texto genérico. */
 export const VUELOS_CAMPO_CODIGO_IBERIA: string | null = null;
