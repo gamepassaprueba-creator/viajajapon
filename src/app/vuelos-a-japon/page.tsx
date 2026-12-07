@@ -77,7 +77,7 @@ const PREGUNTAS = [
   },
   {
     q: "¿El precio de la web es el final?",
-    a: "Es el precio de Iberia que vimos el día que indica cada salida y lo que te costaría con nosotros. Los precios de los vuelos cambian: el precio final te lo confirmamos en el chat antes de que pagues nada.",
+    a: "Es el precio de Iberia que vimos en la fecha y hora que indica cada salida (nunca enseñamos uno de hace más de 72 horas) y lo que te costaría con nosotros. Los precios de los vuelos cambian: antes de que pagues nada, en el chat te damos el precio final con el desglose de lo que pagas a cada uno, y tú compruebas en iberia.com que el vuelo sigue a ese precio.",
   },
   {
     q: "¿Pedir precio me compromete a algo?",
@@ -89,7 +89,11 @@ const PREGUNTAS = [
   },
   {
     q: "¿Qué hacéis con mis datos?",
-    a: "Solo te pedimos el nombre de pila. Guardamos tu solicitud y la conversación 30 días desde la última actividad para atenderte, y después se borran. No damos tus datos a nadie: quien vende el código solo ve las fechas, las personas y el justificante de pago. Tienes los detalles en la política de privacidad.",
+    a: "Solo te pedimos el nombre de pila. Guardamos tu solicitud y la conversación 30 días desde la última actividad para atenderte (más si hay un pago por comprobar o una incidencia abierta), y después se borran. Quien vende el código ve las fechas, las personas, tus preguntas sin tu nombre y el justificante de pago; como en cualquier transferencia, también el nombre del titular de la cuenta desde la que pagas. Tienes los detalles en la política de privacidad.",
+  },
+  {
+    q: "¿Y si el código no funciona?",
+    a: "Escríbenos en el mismo chat, también después de recibir el código. Lo revisamos con prioridad con quien lo vende y lo resolvemos contigo: con otro código o con la devolución de lo que pagaste por él, según las condiciones de devolución que te damos en la oferta antes de pagar.",
   },
   {
     q: "¿Qué pasa si Iberia cambia o cancela el vuelo?",

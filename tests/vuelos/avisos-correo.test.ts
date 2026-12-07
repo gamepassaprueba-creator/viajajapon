@@ -118,7 +118,7 @@ function montar() {
 const ahora = new Date("2026-12-02T10:00:00Z");
 
 describe("recibirCorreo", () => {
-  it("remitente bueno y aviso válido: 1 fila con visto en fecha de Madrid", async () => {
+  it("remitente bueno y aviso válido: 1 fila con visto en fecha de Madrid y la hora exacta del correo", async () => {
     const { env, llamadas, deps } = montar();
     const m = mensaje("remitente@example.com", "Vuelos a Tokio", muestra);
     await recibirCorreo(m, env, ahora, deps);
@@ -127,8 +127,16 @@ describe("recibirCorreo", () => {
     expect(llamadas[0].sql).toMatch(/INSERT OR IGNORE INTO avisos/);
     // 23:30 UTC del 1-dic es ya el 2-dic en Madrid.
     expect(llamadas[0].args).toEqual([
-      "MAD", "NRT", "2026-12-06", "2026-12-14", 8, 846, "2026-12-02", "2026-12-02T10:00:00.000Z",
+      "MAD", "NRT", "2026-12-06", "2026-12-14", 8, 846, "2026-12-02", "2026-12-01T23:30:00.000Z", "2026-12-02T10:00:00.000Z",
     ]);
+  });
+
+  it("un correo con fecha futura o ilegible cuenta como visto ahora (no alarga las 72 horas)", async () => {
+    for (const fecha of ["Fri, 1 Jan 2027 10:00:00 +0000", "no es una fecha"]) {
+      const { env, llamadas, deps } = montar();
+      await recibirCorreo(mensaje("remitente@example.com", "Vuelos a Tokio", muestra, fecha), env, ahora, deps);
+      expect(llamadas[0].args[7]).toBe(ahora.toISOString());
+    }
   });
 
   it("remitente malo: setReject y 0 filas", async () => {

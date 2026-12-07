@@ -7,8 +7,8 @@ import type { TelegramFoto, TelegramMensaje } from "./telegram";
 
 const RE_START = /^\/start(?:@\w+)?(?:\s+(\S+))?$/;
 const RE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
-/** Solicitudes terminadas: ya no se enlazan a ningún chat. */
-const ESTADOS_SIN_ENLACE = ["entregada", "sin_plazas", "cerrada"];
+/** Sin plazas no queda nada que hablar; con el código entregado sí (si falla, se abre una incidencia). */
+const ESTADOS_SIN_ENLACE = ["sin_plazas"];
 
 /** Respuesta fija a ese chat: no lleva datos de ninguna solicitud, así que no se guarda. */
 async function fijo(deps: Deps, chat: string, texto: string) {

@@ -67,8 +67,11 @@ export function fechasConDia(ida: string, vuelta: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-/** "2026-12-06" → "Precio de Iberia visto el 6 de diciembre" */
-export function vistoEl(f: string): string {
-  const { d, m } = dia(f);
-  return `Precio de Iberia visto el ${d} de ${MESES_LARGOS[m]}`;
+/** "2026-12-06T09:14:00Z" → "Precio de Iberia visto el 6 de diciembre a las 10:14" (hora de Madrid) */
+export function vistoEl(iso: string): string {
+  const t = new Date(iso);
+  const diaMadrid = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(t);
+  const hora = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);
+  const { d, m } = dia(diaMadrid);
+  return `Precio de Iberia visto el ${d} de ${MESES_LARGOS[m]} a las ${hora}`;
 }

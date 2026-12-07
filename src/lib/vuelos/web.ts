@@ -1,5 +1,5 @@
 import { crearTelegram } from "./telegram";
-import { entornoVuelos, vuelosActivo } from "./entorno";
+import { entornoVuelos, vuelosActivo, vuelosConfigurado } from "./entorno";
 import { ErrorVuelos, type CodigoError, type Deps } from "./servicio";
 
 // Orígenes desde los que se aceptan POST.
@@ -41,11 +41,14 @@ export function respuestaError(e: unknown, area: string): Response {
   return json({ error: "interno" }, 500);
 }
 
-/** Dependencias reales del servicio, o null si está apagado o falta configuración. */
-export async function depsVuelos(): Promise<Deps | null> {
+/**
+ * Dependencias reales del servicio, o null si falta configuración. Con `nuevas` (crear una solicitud)
+ * también null si el servicio está en pausa; el chat de los casos abiertos sigue funcionando en pausa.
+ */
+export async function depsVuelos({ nuevas = false }: { nuevas?: boolean } = {}): Promise<Deps | null> {
   try {
     const env = await entornoVuelos();
-    if (!vuelosActivo(env)) return null;
+    if (!(nuevas ? vuelosActivo(env) : vuelosConfigurado(env))) return null;
     return { db: env.DB, tg: crearTelegram(env.TELEGRAM_BOT_TOKEN!), env, ahora: () => new Date() };
   } catch {
     return null;

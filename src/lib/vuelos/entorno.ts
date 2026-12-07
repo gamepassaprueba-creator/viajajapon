@@ -27,18 +27,31 @@ export type VuelosEnv = {
   TELEGRAM_WEBHOOK_SECRET?: string;
   VUELOS_REMITENTE_AVISOS?: string;
   VUELOS_ACTIVO?: string;
+  /** IBAN de cobro del colaborador. Fijo en la configuración: nadie puede cambiarlo escribiendo en el grupo. */
+  VUELOS_IBAN?: string;
 };
 
-/** El servicio solo funciona con el interruptor en "1" y toda la configuración presente. */
-export function vuelosActivo(env: Partial<VuelosEnv>): boolean {
+/**
+ * Toda la configuración presente: con esto se atienden los casos abiertos (chat, bot y tareas programadas)
+ * aunque el servicio esté en pausa.
+ */
+export function vuelosConfigurado(env: Partial<VuelosEnv>): boolean {
   return (
-    env.VUELOS_ACTIVO === "1" &&
     Boolean(env.DB) &&
     Boolean(env.TELEGRAM_BOT_TOKEN) &&
     Boolean(env.TELEGRAM_CHAT_ID) &&
     Boolean(env.TELEGRAM_CHAT_ID_COLABORADOR) &&
     Boolean(env.TELEGRAM_WEBHOOK_SECRET)
   );
+}
+
+/**
+ * Servicio abierto a solicitudes nuevas: configurado y con el interruptor en "1". Con el interruptor en
+ * otro valor solo se pausan las solicitudes nuevas y las ofertas de la web; quien ya tiene un caso abierto
+ * sigue atendido.
+ */
+export function vuelosActivo(env: Partial<VuelosEnv>): boolean {
+  return env.VUELOS_ACTIVO === "1" && vuelosConfigurado(env);
 }
 
 /** Entorno de Cloudflare desde rutas de Next (route handlers). */

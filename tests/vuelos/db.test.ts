@@ -14,9 +14,11 @@ const base = (p: Partial<SolicitudFila> = {}): Omit<SolicitudFila, "id"> => ({
   estado: "nueva",
   oferta_pp: null,
   oferta_total: null,
+  pago_codigo: null,
   instrucciones: null,
   codigo: null,
   telegram_chat: null,
+  justificante_msg_id: null,
   ip_hash: "h",
   avisado_espera: 0,
   esperando_desde: null,
@@ -83,6 +85,23 @@ describe("db", () => {
     expect(await db.solicitudPorId(d, vieja.id)).toBeNull();
     expect(await db.mensajesDesde(d, vieja.id, 0)).toEqual([]);
     expect(await db.borradorPorPregunta(d, 1)).toBeNull();
+  });
+
+  it("purgar nunca borra un caso con dinero o asistencia pendiente", async () => {
+    const d = d1Falsa();
+    const viejo = { creado: "2026-10-01T00:00:00.000Z", actualizado: "2026-10-01T00:00:00.000Z" };
+    const pagada = await db.crearSolicitud(d, base({ ...viejo, estado: "pagada" }));
+    const incidencia = await db.crearSolicitud(d, base({ ...viejo, estado: "incidencia" }));
+    // Justificante subido y el código nunca entregado (p. ej. «No me llega» y vuelta a ofertada): se queda.
+    const conJustificante = await db.crearSolicitud(d, base({ ...viejo, estado: "ofertada" }));
+    await db.anadirMensajeCliente(d, conJustificante.id, "justificante", "justificante", viejo.creado);
+    // Terminadas de verdad: se borran a los 30 días.
+    const entregada = await db.crearSolicitud(d, base({ ...viejo, estado: "entregada", codigo: "ABC" }));
+    const sinPlazas = await db.crearSolicitud(d, base({ ...viejo, estado: "sin_plazas" }));
+    expect(await db.purgar(d, "2026-11-01T00:00:00.000Z")).toBe(2);
+    for (const s of [pagada, incidencia, conJustificante]) expect(await db.solicitudPorId(d, s.id)).not.toBeNull();
+    for (const s of [entregada, sinPlazas]) expect(await db.solicitudPorId(d, s.id)).toBeNull();
+    expect((await db.mensajesDesde(d, conJustificante.id, 0)).length).toBe(1);
   });
   it("transiciones condicionales: solo una cambia la fila", async () => {
     const d = d1Falsa();

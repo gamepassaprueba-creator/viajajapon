@@ -1,7 +1,7 @@
 import * as db from "./db";
-import { vuelosActivo, type VuelosEnv } from "./entorno";
+import { vuelosConfigurado, type VuelosEnv } from "./entorno";
 import { enHorario, venceEspera } from "./horario";
-import { TEXTOS_CLIENTE, textoEsperaGrupo, textoEsperaTitular } from "./plantillas";
+import { TEXTOS_CLIENTE, botonesPago, textoEsperaGrupo, textoEsperaTitular } from "./plantillas";
 import { enviarAlCliente, type Deps } from "./servicio";
 import { crearTelegram } from "./telegram";
 
@@ -34,7 +34,8 @@ export async function revisarEsperas(deps: Deps, ahora: Date): Promise<number> {
     if (!(await db.marcarAvisado(deps.db, s.id, s.esperando_desde))) continue;
     avisadas++;
 
-    const texto = s.estado === "pagada" ? TEXTOS_CLIENTE.mirandoPago : TEXTOS_CLIENTE.mirando;
+    const texto =
+      s.estado === "pagada" ? TEXTOS_CLIENTE.mirandoPago : s.estado === "incidencia" ? TEXTOS_CLIENTE.incidencia : TEXTOS_CLIENTE.mirando;
     await sinRomper("espera cliente", () => enviarAlCliente(deps, s, { tipo: "aviso", texto }));
     if (deps.env.TELEGRAM_CHAT_ID) {
       const chat = deps.env.TELEGRAM_CHAT_ID;
@@ -42,7 +43,9 @@ export async function revisarEsperas(deps: Deps, ahora: Date): Promise<number> {
     }
     if (deps.env.TELEGRAM_CHAT_ID_COLABORADOR) {
       const grupo = deps.env.TELEGRAM_CHAT_ID_COLABORADOR;
-      await sinRomper("espera grupo", () => deps.tg.enviar(grupo, textoEsperaGrupo(s, ESPERA_MIN)));
+      // Un pago sin comprobar lleva otra vez los botones: así nadie tiene que buscar la foto más arriba.
+      const botones = s.estado === "pagada" ? botonesPago(s) : undefined;
+      await sinRomper("espera grupo", () => deps.tg.enviar(grupo, textoEsperaGrupo(s, ESPERA_MIN), botones));
     }
   }
   return avisadas;
@@ -53,9 +56,9 @@ export function purgarViejas(deps: Deps, ahora: Date): Promise<number> {
   return db.purgar(deps.db, new Date(ahora.getTime() - DIAS_CONSERVAR * 24 * 60 * MINUTO).toISOString());
 }
 
-/** Cron cada 5 minutos (wrangler.jsonc). Con el servicio apagado no hace nada. */
+/** Cron cada 5 minutos (wrangler.jsonc). Sigue en pausa, por los casos abiertos; sin configurar no hace nada. */
 export async function tareasProgramadas(env: VuelosEnv, ahora: Date = new Date()): Promise<void> {
-  if (!vuelosActivo(env)) return;
+  if (!vuelosConfigurado(env)) return;
   const deps: Deps = { db: env.DB, tg: crearTelegram(env.TELEGRAM_BOT_TOKEN!), env, ahora: () => ahora };
   await sinRomper("esperas", () => revisarEsperas(deps, ahora));
   await sinRomper("borrado", () => purgarViejas(deps, ahora));

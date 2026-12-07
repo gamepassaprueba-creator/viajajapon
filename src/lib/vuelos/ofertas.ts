@@ -1,4 +1,5 @@
-import { VUELOS_AVISO_MAX_DIAS, VUELOS_FOTOS_TEMPORADA, calcularEstimado } from "@/data/vuelos";
+import { VUELOS_AVISO_MAX_HORAS, VUELOS_FOTOS_TEMPORADA, calcularEstimado } from "@/data/vuelos";
+import { hoyMadrid } from "./fecha";
 import type { AvisoFila } from "./tipos";
 
 export type OfertaVisible = {
@@ -9,31 +10,35 @@ export type OfertaVisible = {
   precioIberia: number;
   precioNuestro: number;
   ahorro: number;
+  /** Instante ISO en que se vio el precio de Iberia. */
   visto: string;
   temporada: string;
   foto: { src: string; alt: string; credito: string | null };
 };
 
-const DIA_MS = 24 * 60 * 60 * 1000;
+const HORA_MS = 60 * 60 * 1000;
 
-/** `YYYY-MM-DD` menos `dias` días, también como `YYYY-MM-DD` (en UTC, sin horario de verano). */
-function restarDias(fecha: string, dias: number): string {
-  return new Date(Date.parse(`${fecha}T00:00:00Z`) - dias * DIA_MS).toISOString().slice(0, 10);
+/** Instante (ISO) desde el que un aviso sigue vigente: `ahora` menos 72 horas. */
+export function vigenteDesde(ahora: Date): string {
+  return new Date(ahora.getTime() - VUELOS_AVISO_MAX_HORAS * HORA_MS).toISOString();
 }
 
 /**
- * Avisos que enseña la web: vistos en los últimos días, con la ida todavía por llegar,
- * uno por ruta y pareja de fechas (el más reciente), solo los que compensan, por fecha de ida.
- * `hoy` es `YYYY-MM-DD` en Europe/Madrid.
+ * Avisos que enseña la web: vistos en las últimas 72 horas (hora exacta del aviso), con la ida a partir
+ * de mañana (Madrid), uno por ruta y pareja de fechas (el más reciente), solo los que compensan, por
+ * fecha de ida. Un aviso más viejo nunca sustituye a uno más nuevo.
  */
-export function ofertasVisibles(avisos: AvisoFila[], hoy: string, max = 3): OfertaVisible[] {
-  const desde = restarDias(hoy, VUELOS_AVISO_MAX_DIAS);
+export function ofertasVisibles(avisos: AvisoFila[], ahora: Date, max = 3): OfertaVisible[] {
+  const hoy = hoyMadrid(ahora);
+  const desde = Date.parse(vigenteDesde(ahora));
   const porFechas = new Map<string, AvisoFila>();
   for (const a of avisos) {
-    if (a.visto < desde || a.ida <= hoy) continue;
+    const t = Date.parse(a.visto_en);
+    if (!(t >= desde) || a.ida <= hoy) continue;
     const clave = `${a.origen}|${a.destino}|${a.ida}|${a.vuelta}`;
     const previo = porFechas.get(clave);
-    if (!previo || a.visto > previo.visto || (a.visto === previo.visto && a.id > previo.id)) porFechas.set(clave, a);
+    const tp = previo ? Date.parse(previo.visto_en) : -Infinity;
+    if (!previo || t > tp || (t === tp && a.id > previo.id)) porFechas.set(clave, a);
   }
 
   const ofertas: OfertaVisible[] = [];
@@ -50,7 +55,7 @@ export function ofertasVisibles(avisos: AvisoFila[], hoy: string, max = 3): Ofer
       precioIberia: a.precio,
       precioNuestro: est.porPersona,
       ahorro: est.ahorro,
-      visto: a.visto,
+      visto: a.visto_en,
       temporada: etiqueta,
       foto,
     });

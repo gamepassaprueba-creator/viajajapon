@@ -12,11 +12,11 @@ const TITULAR = "titular";
 
 function montar() {
   const base = d1Falsa();
-  const enviados: { chat: string; texto: string }[] = [];
+  const enviados: { chat: string; texto: string; botones?: unknown }[] = [];
   let id = 500;
   const tg = {
-    enviar: async (chat: string, texto: string) => {
-      enviados.push({ chat, texto });
+    enviar: async (chat: string, texto: string, botones?: unknown) => {
+      enviados.push({ chat, texto, ...(botones ? { botones } : {}) });
       return ++id;
     },
   } as unknown as Telegram;
@@ -40,9 +40,11 @@ const fila = (p: Partial<SolicitudFila> = {}): Omit<SolicitudFila, "id"> => ({
   estado: "nueva",
   oferta_pp: null,
   oferta_total: null,
+  pago_codigo: null,
   instrucciones: null,
   codigo: null,
   telegram_chat: "cliente-tg",
+  justificante_msg_id: null,
   ip_hash: "h",
   avisado_espera: 0,
   esperando_desde: "2026-12-07T08:44:00.000Z", // 9:44 en Madrid
@@ -102,6 +104,24 @@ describe("revisarEsperas", () => {
     expect(enviados).toEqual([]);
     await revisarEsperas(deps, a("2026-12-07T10:15:00Z"));
     expect(enviados.find((e) => e.chat === "cliente-tg")!.texto).toBe(TEXTOS_CLIENTE.mirandoPago);
+    // El recordatorio al grupo lleva otra vez los botones del pago: nadie tiene que buscar la foto.
+    const alGrupo = enviados.find((e) => e.chat === GRUPO)!;
+    expect(alGrupo.texto).toContain("Pago pendiente de comprobar (concepto VJ-");
+    expect(alGrupo.botones).toEqual([
+      [
+        { texto: "Ingreso comprobado", dato: expect.stringMatching(/^pagook:\d+$/) },
+        { texto: "No me llega", dato: expect.stringMatching(/^nollega:\d+$/) },
+      ],
+    ]);
+  });
+
+  it("una incidencia sin respuesta también avisa a los 15 minutos", async () => {
+    const { deps, enviados } = montar();
+    await db.crearSolicitud(deps.db, fila({ estado: "incidencia", esperando_desde: "2026-12-07T10:00:00.000Z" }));
+    await revisarEsperas(deps, a("2026-12-07T10:15:00Z"));
+    expect(enviados.map((e) => e.chat).sort()).toEqual(["cliente-tg", GRUPO, TITULAR].sort());
+    expect(enviados.find((e) => e.chat === GRUPO)!.botones).toBeUndefined();
+    expect(enviados.find((e) => e.chat === "cliente-tg")!.texto).toBe(TEXTOS_CLIENTE.incidencia);
   });
 
   it("no avisa en estados que no esperan al equipo", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { vuelosActivo, type VuelosEnv } from "@/lib/vuelos/entorno";
+import { vuelosActivo, vuelosConfigurado, type VuelosEnv } from "@/lib/vuelos/entorno";
 
 const completo = {
   DB: {} as VuelosEnv["DB"],
@@ -17,8 +17,9 @@ describe("vuelosActivo", () => {
   it("es true con todas las claves y VUELOS_ACTIVO=1", () => {
     expect(vuelosActivo(completo)).toBe(true);
   });
-  it("es false con VUELOS_ACTIVO=0", () => {
+  it("es false con VUELOS_ACTIVO=0, pero sigue configurado para los casos abiertos", () => {
     expect(vuelosActivo({ ...completo, VUELOS_ACTIVO: "0" })).toBe(false);
+    expect(vuelosConfigurado({ ...completo, VUELOS_ACTIVO: "0" })).toBe(true);
   });
   it("es false sin TELEGRAM_CHAT_ID_COLABORADOR", () => {
     const sin: Partial<typeof completo> = { ...completo };

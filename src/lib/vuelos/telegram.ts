@@ -11,6 +11,8 @@ export type Telegram = {
   /** `archivo`: la imagen (Blob) o el file_id de una que Telegram ya tiene. */
   foto(chat: string, archivo: Blob | string, texto?: string, botones?: Botones): Promise<number | null>;
   contestarBoton(callbackId: string, texto?: string): Promise<boolean>;
+  /** Borra un mensaje del bot. Telegram solo lo permite en las primeras 48 horas. */
+  borrar(chat: string, msgId: number): Promise<boolean>;
 };
 
 function teclado(botones: Botones) {
@@ -90,6 +92,9 @@ export function crearTelegram(token: string): Telegram {
     async contestarBoton(callbackId, texto) {
       const r = await llamar("answerCallbackQuery", { callback_query_id: callbackId, ...(texto ? { text: texto } : {}) });
       return r !== null;
+    },
+    async borrar(chat, msgId) {
+      return (await llamar("deleteMessage", { chat_id: chat, message_id: msgId })) !== null;
     },
   };
 }

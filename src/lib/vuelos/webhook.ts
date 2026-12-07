@@ -1,5 +1,5 @@
 import { procesarUpdate, type TelegramUpdate } from "./bot";
-import { vuelosActivo, type VuelosEnv } from "./entorno";
+import { vuelosConfigurado, type VuelosEnv } from "./entorno";
 import type { Deps } from "./servicio";
 import { crearTelegram } from "./telegram";
 
@@ -54,8 +54,8 @@ async function leerCuerpo(req: Request, max: number): Promise<string | null> {
 }
 
 /**
- * Webhook del bot. Sin secreto configurado o con la cabecera distinta → 401. Apagado → 200 sin hacer
- * nada. Después contesta SIEMPRE 200 (aunque falle algo) para que Telegram no repita el update en bucle.
+ * Webhook del bot. Sin secreto configurado o con la cabecera distinta → 401. Sin configurar → 200
+ * sin hacer nada. Después contesta SIEMPRE 200 (aunque falle algo) para que Telegram no repita el update en bucle.
  */
 export async function atenderWebhook(
   req: Request,
@@ -65,7 +65,8 @@ export async function atenderWebhook(
   const secreto = env?.TELEGRAM_WEBHOOK_SECRET;
   const cabecera = req.headers.get("x-telegram-bot-api-secret-token");
   if (!env || !secreto || cabecera === null || !(await iguales(cabecera, secreto))) return sinAcceso();
-  if (!vuelosActivo(env)) return recibido();
+  // En pausa el bot sigue: atiende los casos abiertos (crear solicitudes nuevas solo se hace en la web).
+  if (!vuelosConfigurado(env)) return recibido();
   try {
     const bruto = await leerCuerpo(req, MAX_CUERPO);
     if (bruto === null) return recibido();

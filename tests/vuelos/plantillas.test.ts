@@ -26,9 +26,11 @@ function sol(p: Partial<SolicitudFila> = {}): SolicitudFila {
     estado: "nueva",
     oferta_pp: null,
     oferta_total: null,
+    pago_codigo: null,
     instrucciones: null,
     codigo: null,
     telegram_chat: "99887766",
+    justificante_msg_id: null,
     ip_hash: "h4shX9",
     avisado_espera: 0,
     esperando_desde: null,
@@ -38,7 +40,8 @@ function sol(p: Partial<SolicitudFila> = {}): SolicitudFila {
   };
 }
 
-const INSTR = "Transferencia a ES91 2100 0418 4502 0005 1332, concepto VJ12";
+const IBAN = "ES91 2100 0418 4502 0005 1332";
+const OFERTA = { porPersona: 803.5, pagoCodigo: 80, iban: IBAN };
 
 describe("plantillas del grupo", () => {
   it("textoSolicitudGrupo sigue el lienzo", () => {
@@ -58,8 +61,8 @@ describe("plantillas del grupo", () => {
   });
   it("la fecha es el día en que se vio el precio, no la de la solicitud", () => {
     const s = sol({ creado: "2026-12-05T10:00:00Z" });
-    const t = textoSolicitudGrupo(s, "2026-12-01");
-    expect(t).toContain("Iberia visto: 846 € por persona (1 dic)");
+    const t = textoSolicitudGrupo(s, "2026-12-01T09:00:00.000Z");
+    expect(t).toContain("Iberia visto: 846 € por persona (1 dic, 10:00)");
     expect(t).not.toContain("5 dic");
   });
   it("sin fecha de visto no se pone ninguna", () => {
@@ -68,7 +71,11 @@ describe("plantillas del grupo", () => {
     expect(t).not.toMatch(/\(|5 dic/);
   });
   it("textoEsperaGrupo y textoPagoGrupo", () => {
-    expect(textoPagoGrupo(sol())).toBe("n.º 12: el cliente dice que ha pagado");
+    expect(textoPagoGrupo(sol())).toBe(
+      "n.º 12: el cliente dice que ha pagado con el concepto VJ-12.\nPulsad «Ingreso comprobado» solo cuando el dinero esté en la cuenta: la foto sola no basta.",
+    );
+    expect(textoPagoGrupo(sol({ pago_codigo: 80 }))).toContain("ha pagado 80 € con el concepto VJ-12.");
+    expect(textoEsperaGrupo(sol({ estado: "pagada" }), 15)).toContain("Pago pendiente de comprobar (concepto VJ-12).");
     expect(textoEsperaGrupo(sol({ id: 13 }), 15)).toBe("n.º 13 lleva 15 min sin respuesta. Al cliente le he dicho que lo estamos mirando.");
     expect(textoPreguntaGrupo(sol(), "¿hay maleta incluida?")).toContain("¿hay maleta incluida?");
   });
@@ -92,8 +99,12 @@ describe("plantillas del bot en el grupo", () => {
 
 describe("plantillas del cliente", () => {
   it("ofertaCliente calcula como el lienzo", () => {
-    const o = ofertaCliente(sol(), { porPersona: 803.5, instrucciones: INSTR });
+    const o = ofertaCliente(sol(), OFERTA);
     expect(o.total).toBe(1607);
+    expect(o.pagoCodigo).toBe(80);
+    expect(o.pagoIberia).toBe(1527);
+    expect(o.vendedor).toBe("BoletoX25 PLC (Malta)");
+    expect(o.instrucciones).toBe(`transferencia de 80 € a BoletoX25 PLC, IBAN ${IBAN}, concepto VJ-12`);
     expect(o.totalIberia).toBe(1692);
     expect(o.ahorro).toBe(85);
     expect(o.personas).toBe(2);
@@ -102,25 +113,34 @@ describe("plantillas del cliente", () => {
     expect(o.validez).toBeNull();
   });
   it("una oferta sobre una solicitud ya ofertada avisa de que sustituye a la anterior", () => {
-    const nueva = ofertaComoTexto(ofertaCliente(sol(), { porPersona: 803.5, instrucciones: INSTR }));
-    const otra = ofertaComoTexto(ofertaCliente(sol({ estado: "ofertada" }), { porPersona: 803.5, instrucciones: INSTR }));
+    const nueva = ofertaComoTexto(ofertaCliente(sol(), OFERTA));
+    const otra = ofertaComoTexto(ofertaCliente(sol({ estado: "ofertada" }), OFERTA));
     expect(nueva).not.toContain("sustituye");
     expect(otra.split("\n")[0]).toBe("Oferta actualizada: sustituye a la anterior.");
     expect(revisarParaCliente(otra).ok).toBe(true);
   });
   it("sin precio de Iberia no hay comparación", () => {
-    const o = ofertaCliente(sol({ precio_iberia: null }), { porPersona: 800, instrucciones: "x" });
+    const o = ofertaCliente(sol({ precio_iberia: null }), { ...OFERTA, porPersona: 800 });
     expect(o.totalIberia).toBeNull();
     expect(o.ahorro).toBeNull();
-    expect(ofertaComoTexto(o)).not.toContain("Iberia");
+    const t = ofertaComoTexto(o);
+    expect(t).toContain("Total: 1.600 €\n");
+    expect(t).not.toContain("Ahorro");
+    expect(t).toContain("comprueba que el vuelo del 6 al 14 de diciembre sigue disponible");
   });
   it("ofertaComoTexto", () => {
-    const t = ofertaComoTexto(ofertaCliente(sol(), { porPersona: 803.5, instrucciones: INSTR }));
+    const t = ofertaComoTexto(ofertaCliente(sol(), OFERTA));
     expect(t).toContain("Tu oferta");
     expect(t).toContain("1.607 €");
     expect(t).toContain("Iberia 1.692 €");
-    expect(t).toContain("Ahorras 85 €");
-    expect(t).toContain("Cómo pagar: " + INSTR);
+    expect(t).toContain("Ahorro estimado: 85 €");
+    expect(t).not.toContain("Ahorras");
+    // Resumen completo antes de pagar: a quién, cuánto y en qué orden.
+    expect(t).toContain("Código de descuento, a BoletoX25 PLC (Malta): 80 €");
+    expect(t).toContain("Billete, a Iberia en iberia.com: 1.527 €");
+    expect(t).toContain("1. Antes de pagar, entra en iberia.com y comprueba que el vuelo del 6 al 14 de diciembre sigue costando 1.692 € o menos para 2 personas.");
+    expect(t).toContain(`2. Paga el código: transferencia de 80 € a BoletoX25 PLC, IBAN ${IBAN}, concepto VJ-12.`);
+    expect(t).toContain("3. Sube aquí el justificante. En cuanto el dinero llegue a la cuenta te mandamos el código.");
   });
   it("codigoCliente con textos genéricos", () => {
     const c = codigoCliente(sol(), "ab-1234");
@@ -129,6 +149,7 @@ describe("plantillas del cliente", () => {
       "Busca en iberia.com el vuelo del 6 al 14 de diciembre.",
       "Al pagar en iberia.com, mete el código en la casilla de código promocional o descuento.",
       "Paga el vuelo a tu nombre. ¡Buen viaje!",
+      "Si algo falla al usar el código, escríbenos aquí mismo y lo resolvemos contigo.",
     ]);
     expect(codigoComoTexto(c)).toContain("ab-1234");
   });
@@ -136,7 +157,7 @@ describe("plantillas del cliente", () => {
     expect(TEXTOS_CLIENTE.recibido(sol())).toBe(
       "Gracias, Laura. Ya lo estamos mirando: en unos minutos te escribimos aquí con el precio final para 2 personas.",
     );
-    expect(TEXTOS_CLIENTE.pagoRecibido(sol())).toBe("Recibido, Laura. Lo comprobamos y te mandamos el código aquí.");
+    expect(TEXTOS_CLIENTE.pagoRecibido(sol())).toBe("Recibido, Laura. En cuanto veamos el ingreso en la cuenta te mandamos el código aquí.");
   });
 });
 
@@ -148,13 +169,25 @@ const EXCLUIDAS: Record<string, string> = {
   fechasLargas: "ayudante de formato de fechas",
   RUTA_POR_DEFECTO: "constante de ruta; sale dentro de la solicitud de grupo y de la oferta, que sí se barren",
   textoEsperaTitular: "solo va al privado del titular (lleva el nombre a propósito); ni al grupo ni al cliente",
+  textoIncidenciaTitular: "solo va al privado del titular (lleva el nombre a propósito)",
+  textoBorrarFotoTitular: "solo va al privado del titular",
+  VENDEDOR: "constante; sale dentro de la oferta, que sí se barre",
+  conceptoPago: "ayudante; sale dentro de la oferta y del pie de la foto, que sí se barren",
+  instruccionesPago: "ayudante; sale dentro de la oferta, que sí se barre",
+  botonesPago: "botones del grupo, no texto",
+  botonIncidencia: "botón del grupo, no texto",
 };
 
 const PREGUNTA = "Soy Laura, ¿hay maleta? Mi chat 99887766";
 const ARGS_GRUPO: Record<string, (s: SolicitudFila) => unknown[]> = {
-  textoSolicitudGrupo: (s) => [s, "2026-12-01"],
+  textoSolicitudGrupo: (s) => [s, "2026-12-01T09:00:00.000Z"],
   textoPreguntaGrupo: (s) => [s, PREGUNTA],
   textoPagoGrupo: (s) => [s],
+  textoPagoSinFotoGrupo: (s) => [s],
+  textoIncidenciaGrupo: (s) => [s],
+  textoFaltaConfigGrupo: () => [["el IBAN de cobro", "el texto de devoluciones"]],
+  textoImporteNoValeGrupo: () => [1607],
+  textoAvisoPrecioGrupo: (s) => [s],
   textoEsperaGrupo: (s) => [s, 15],
   textoPasoGrupo: (s) => [s, "precio", "No compensa"],
   textoVistaPreviaGrupo: () => ["Tu oferta\nTotal: 1.607 €"],
@@ -174,7 +207,7 @@ function barrer(M: Plantillas, s: SolicitudFila) {
   const grupo: string[] = [];
   const cliente: string[] = [];
   const sinClasificar: string[] = [];
-  const oferta = M.ofertaCliente(s, { porPersona: 803.5, instrucciones: "Transferencia a ES91 2100 0418 4502 0005 1332, concepto VJ12" });
+  const oferta = M.ofertaCliente(s, { porPersona: 803.5, pagoCodigo: 80, iban: "ES91 2100 0418 4502 0005 1332" });
   const codigo = M.codigoCliente(s, "AB-1234");
   for (const [nombre, valor] of Object.entries(M)) {
     if (nombre in EXCLUIDAS) continue;
@@ -184,7 +217,8 @@ function barrer(M: Plantillas, s: SolicitudFila) {
         sinClasificar.push(`${nombre} (sin argumentos de prueba)`);
         continue;
       }
-      grupo.push((valor as (...a: unknown[]) => string)(...args(s)));
+      const t = (valor as (...a: unknown[]) => string | undefined)(...args(s));
+      if (typeof t === "string") grupo.push(t);
     } else if (nombre === "TEXTOS_CLIENTE") {
       for (const [k, v] of Object.entries(valor as Record<string, unknown>)) {
         if (typeof v === "string") cliente.push(v);
@@ -195,7 +229,7 @@ function barrer(M: Plantillas, s: SolicitudFila) {
     else if (nombre === "codigoCliente") cliente.push(JSON.stringify(codigo));
     else if (nombre === "ofertaComoTexto") {
       cliente.push((valor as typeof M.ofertaComoTexto)(oferta));
-      cliente.push((valor as typeof M.ofertaComoTexto)(M.ofertaCliente({ ...s, estado: "ofertada" }, { porPersona: 803.5, instrucciones: "x" })));
+      cliente.push((valor as typeof M.ofertaComoTexto)(M.ofertaCliente({ ...s, estado: "ofertada" }, { porPersona: 803.5, pagoCodigo: 80, iban: "ES00 0000" })));
     }
     else if (nombre === "codigoComoTexto") cliente.push((valor as typeof M.codigoComoTexto)(codigo));
     else sinClasificar.push(nombre);
@@ -227,8 +261,8 @@ describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, val
     const M = await cargar(valores);
     const { grupo, cliente, sinClasificar } = barrer(M, sol());
     expect(sinClasificar).toEqual([]);
-    expect(grupo.length).toBe(13);
-    expect(cliente.length).toBe(20);
+    expect(grupo.length).toBe(18);
+    expect(cliente.length).toBe(22);
   });
   it("ningún texto del grupo lleva nombre, chat ni hash", async () => {
     const M = await cargar(valores);
@@ -238,11 +272,14 @@ describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, val
       expect(t).not.toContain("h4shX9");
     }
   });
-  it("ningún texto del cliente nombra al colaborador, grupo, % ni comisión", async () => {
+  it("ningún texto del cliente habla del grupo, % ni comisión; el vendedor solo sale como beneficiario del pago", async () => {
     const M = await cargar(valores);
     for (const s of [sol(), sol({ personas: 1, precio_iberia: null })]) {
       for (const t of barrer(M, s).cliente) {
-        expect(t).not.toMatch(/%|boletox|boletox25|grupo|comisi[oó]n/i);
+        // El nombre del vendedor tiene que estar en la oferta (es a quien se transfiere: lo verá en su banco),
+        // pero solo así, como titular de la cuenta; nunca su contacto, el grupo ni lo que gana nadie.
+        const sinVendedor = t.replaceAll(M.VENDEDOR, "").replaceAll("a BoletoX25 PLC, IBAN", "");
+        expect(sinVendedor).not.toMatch(/%|boletox|grupo|comisi[oó]n|telegram\.me|t\.me\//i);
       }
     }
   });
@@ -255,7 +292,7 @@ describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, val
   });
   it("con validez y casilla el texto lo refleja", async () => {
     const M = await cargar(valores);
-    const o = M.ofertaCliente(sol(), { porPersona: 800, instrucciones: "x" });
+    const o = M.ofertaCliente(sol(), { porPersona: 800, pagoCodigo: 80, iban: "ES00 0000" });
     expect(o.validez).toBe(valores.VUELOS_VALIDEZ_OFERTA ?? null);
     const pasos = M.codigoCliente(sol(), "AB-1234").pasos.join(" ");
     if (valores.VUELOS_CAMPO_CODIGO_IBERIA) expect(pasos).toContain("Código promocional");

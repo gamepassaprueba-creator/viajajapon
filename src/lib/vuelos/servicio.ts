@@ -1,15 +1,18 @@
-import { VUELOS_AVISO_MAX_DIAS, VUELOS_JUSTIFICANTE_MAX, VUELOS_JUSTIFICANTE_TIPOS, calcularEstimado } from "@/data/vuelos";
+import { VUELOS_JUSTIFICANTE_MAX, VUELOS_JUSTIFICANTE_TIPOS, calcularEstimado } from "@/data/vuelos";
 import * as db from "./db";
 import type { D1Database, VuelosEnv } from "./entorno";
 import { hoyMadrid } from "./fecha";
 import { enHorario, textoApertura } from "./horario";
 import { revisarParaCliente, type Motivo } from "./filtro";
-import { ofertasVisibles } from "./ofertas";
+import { ofertasVisibles, vigenteDesde } from "./ofertas";
 import {
   TEXTOS_CLIENTE,
   codigoComoTexto,
   ofertaComoTexto,
+  botonIncidencia,
+  botonesPago,
   textoPagoGrupo,
+  textoPagoSinFotoGrupo,
   textoPreguntaGrupo,
   textoSolicitudGrupo,
   type MensajeCodigo,
@@ -35,7 +38,8 @@ export class ErrorVuelos extends Error {
 
 const HORA_MS = 3_600_000;
 const SOLICITUDES_POR_HORA = 5;
-const ESTADOS_SIN_CHAT = ["entregada", "sin_plazas", "cerrada"];
+/** Estados en los que una pregunta del cliente puede necesitar una incidencia (ya tiene el código). */
+const ESTADOS_CON_CODIGO = ["entregada", "cerrada"];
 const RE_NOMBRE = /^[\p{L}][\p{L} '’-]*$/u;
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -111,16 +115,22 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
     // las alertas se repiten y /ofertas se cachea 5 min): se usa la oferta visible de esas fechas.
     const pedido = await db.avisoPorId(bd, datos.avisoId);
     if (!pedido) throw new ErrorVuelos("caducado");
-    const margen = sumarDias(hoy, -(VUELOS_AVISO_MAX_DIAS + 1));
-    const mismos = (await db.avisosRecientes(bd, margen, hoy)).filter(
+    const mismos = (await db.avisosRecientes(bd, vigenteDesde(ahora), hoy)).filter(
       (a) => a.origen === pedido.origen && a.destino === pedido.destino && a.ida === pedido.ida && a.vuelta === pedido.vuelta,
     );
-    const oferta = ofertasVisibles(mismos, hoy, 1)[0];
+    const oferta = ofertasVisibles(mismos, ahora, 1)[0];
     if (!oferta) throw new ErrorVuelos("caducado");
     ({ ida, vuelta } = oferta);
     avisoVigente = oferta.avisoId;
     precioIberia = oferta.precioIberia;
     visto = oferta.visto;
+  }
+
+  // La misma persona pide otra vez las mismas fechas (doble clic, volvió a la página): se retoma la suya.
+  if (datos.ipHash) {
+    const desde = new Date(ahora.getTime() - 24 * HORA_MS).toISOString();
+    const igual = await db.solicitudAbiertaIgual(bd, datos.ipHash, { ida: ida!, vuelta: vuelta!, personas: datos.personas }, desde);
+    if (igual) return { token: igual.token };
   }
 
   const iso = ahora.toISOString();
@@ -135,6 +145,8 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
     estado: "nueva",
     oferta_pp: null,
     oferta_total: null,
+    pago_codigo: null,
+    justificante_msg_id: null,
     instrucciones: null,
     codigo: null,
     telegram_chat: null,
@@ -160,16 +172,26 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
   return { token: s.token };
 }
 
-/** Pregunta del cliente en el chat: se guarda tal cual y al grupo llega limpia de datos personales. */
+/**
+ * Pregunta del cliente en el chat: se guarda tal cual y al grupo llega limpia de datos personales. El chat
+ * sigue abierto después del código (puede fallar al comprar): ahí la pregunta lleva «Abrir incidencia».
+ */
 export async function mensajeDeCliente(deps: Deps, s: SolicitudFila, texto: string): Promise<void> {
   const limpio = typeof texto === "string" ? texto.trim() : "";
   if (limpio.length < 1 || limpio.length > 1000) throw new ErrorVuelos("datos");
-  if (ESTADOS_SIN_CHAT.includes(s.estado)) throw new ErrorVuelos("estado");
+  // Sin plazas no hay nada que atender (para otras fechas se abre otra solicitud); con el código entregado
+  // sí: el cliente puede necesitar ayuda al usarlo.
+  if (s.estado === "sin_plazas") throw new ErrorVuelos("estado");
 
   const iso = deps.ahora().toISOString();
   await db.anadirMensajeCliente(deps.db, s.id, "texto", limpio, iso);
-  await db.actualizarSolicitud(deps.db, s.id, { actualizado: iso }); // cuenta para el borrado a los 30 días
-  const msgId = await deps.tg.enviar(grupo(deps.env), textoPreguntaGrupo(s, limpio));
+  // Cuenta para el borrado a los 30 días; en una incidencia, además, vuelve a contar la espera de 15 minutos.
+  await db.actualizarSolicitud(deps.db, s.id, {
+    actualizado: iso,
+    ...(s.estado === "incidencia" && !s.esperando_desde ? { esperando_desde: iso, avisado_espera: 0 } : {}),
+  });
+  const botones = ESTADOS_CON_CODIGO.includes(s.estado) ? botonIncidencia(s) : undefined;
+  const msgId = await deps.tg.enviar(grupo(deps.env), textoPreguntaGrupo(s, limpio), botones);
   if (msgId === null) {
     console.error("[vuelos] telegram", "pregunta");
     return;
@@ -187,7 +209,11 @@ export async function mensajeDeCliente(deps: Deps, s: SolicitudFila, texto: stri
   });
 }
 
-/** Justificante de pago: al grupo solo va la imagen, con el pie fijo y los dos botones. */
+/**
+ * Justificante de pago: al grupo solo va la imagen, con el pie fijo y los dos botones. El código se entrega
+ * cuando el colaborador ve el ingreso en su cuenta, no por la foto. Si la foto no llega al grupo, el caso
+ * sigue en «pagada» (el cliente puede haber pagado ya) y el grupo recibe el aviso sin foto.
+ */
 export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archivo: Blob | string): Promise<void> {
   if (s.estado !== "ofertada") throw new ErrorVuelos("estado");
   if (typeof archivo !== "string") {
@@ -205,23 +231,18 @@ export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archiv
   });
   if (!pagada) throw new ErrorVuelos("estado");
 
-  const enviado = await deps.tg.foto(grupo(deps.env), archivo, textoPagoGrupo(s), [
-    [
-      { texto: "Pago correcto", dato: `pagook:${s.id}` },
-      { texto: "No me llega", dato: `nollega:${s.id}` },
-    ],
-  ]);
-  if (enviado === null) {
-    console.error("[vuelos] telegram", "justificante");
-    // Sin foto en el grupo no hay pago que comprobar: vuelve a «ofertada» para que el cliente reintente.
-    await db.cambiarEstadoSolicitud(deps.db, s.id, ["pagada"], "ofertada", {
-      esperando_desde: s.esperando_desde,
-      avisado_espera: s.avisado_espera,
-    });
-    throw new ErrorVuelos("envio");
-  }
-
   await db.anadirMensajeCliente(deps.db, s.id, "justificante", "justificante", iso);
+  const g = grupo(deps.env);
+  let enGrupo = await deps.tg.foto(g, archivo, textoPagoGrupo(s), botonesPago(s));
+  if (enGrupo === null) {
+    console.error("[vuelos] telegram", "justificante");
+    // Sin foto el pago se comprueba igual (en el banco, por el concepto). Si esto también falla, el aviso
+    // de los 15 minutos lleva los mismos botones.
+    enGrupo = await deps.tg.enviar(g, textoPagoSinFotoGrupo(s), botonesPago(s));
+    if (enGrupo === null) console.error("[vuelos] telegram", "pago");
+  }
+  // Para borrar la foto del grupo en cuanto se entrega el código o el pago no llega.
+  if (enGrupo !== null) await db.actualizarSolicitud(deps.db, s.id, { justificante_msg_id: enGrupo });
   try {
     await enviarAlCliente(deps, { ...s, estado: "pagada" }, { tipo: "texto", texto: TEXTOS_CLIENTE.pagoRecibido(s) });
   } catch (e) {

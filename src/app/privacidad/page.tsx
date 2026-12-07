@@ -49,10 +49,13 @@ export default function Page() {
             conversación con nosotros, la imagen del justificante de pago si la subes y, si eliges seguir por
             Telegram, el identificador de ese chat para poder contestarte. Lo usamos solo para atender tu
             solicitud. Base legal: tu <strong>solicitud</strong> (art. 6.1.b RGPD, medidas previas a un
-            contrato a petición tuya). La imagen del justificante se envía a quien cobra el código de
-            descuento, BoletoX25 PLC, empresa de Malta (Unión Europea), para comprobar el pago; puede
-            contener los datos que aparezcan en ella. A BoletoX25 PLC no le damos tu nombre, ni tu teléfono,
-            ni tu correo, ni tu usuario de Telegram. No pedimos teléfono ni correo.
+            contrato a petición tuya). Quien vende el código de descuento, BoletoX25 PLC, empresa de Malta
+            (Unión Europea), recibe en un chat privado de Telegram las fechas, las personas, tus preguntas
+            (sin tu nombre ni datos de contacto) y la imagen del justificante, para comprobar el pago; la
+            imagen puede contener los datos que aparezcan en ella. A BoletoX25 PLC no le damos tu nombre, ni
+            tu teléfono, ni tu correo, ni tu usuario de Telegram; eso sí, como en cualquier transferencia,
+            verá en su banco el nombre del titular de la cuenta desde la que pagas. No pedimos teléfono ni
+            correo.
           </li>
           <li>
             <strong>Analítica (Google Analytics 4):</strong> solo si la aceptas, medimos de forma
@@ -154,8 +157,12 @@ export default function Page() {
           Tus datos de suscripción se conservarán hasta que solicites la baja. Puedes darte de baja
           en cualquier momento haciendo clic en el enlace que aparece al final de cada correo. Los
           correos de contacto se conservan el tiempo necesario para atender la consulta. Las solicitudes de
-          vuelos (con su conversación y el justificante) se borran solas a los 30 días de la última
-          actividad; si quieres que las borremos antes, escríbenos a info@viajajapon.com.
+          vuelos (con su conversación) se borran solas a los 30 días de la última actividad, salvo las que
+          tienen un pago por comprobar o una incidencia abierta, que se guardan hasta resolverlas; si quieres
+          que las borremos antes, escríbenos a info@viajajapon.com. Los mensajes que pasan por Telegram
+          quedan además en Telegram según sus propias reglas: la foto del justificante la borramos del chat
+          del equipo en cuanto deja de hacer falta, y lo que te escribimos a ti por Telegram puedes borrarlo
+          tú desde la aplicación.
           Los datos
           de Google Analytics se conservan según la retención configurada en la herramienta (como
           máximo 14 meses) y las cookies <code>_ga</code> caducan a los 2 años. Tu elección sobre la

@@ -7,11 +7,14 @@ export type AvisoFila = {
   vuelta: string;
   noches: number;
   precio: number;
+  /** Día en Madrid (`YYYY-MM-DD`). */
   visto: string;
+  /** Instante ISO en que se vio el precio (fecha del correo): la caducidad de 72 h cuenta desde aquí. */
+  visto_en: string;
   creado: string;
 };
 
-/** Fila de la tabla `solicitudes` (migrations/0001_vuelos.sql). `estado`: nueva | ofertada | pagada | entregada | sin_plazas | cerrada. */
+/** Fila de la tabla `solicitudes` (migrations/0001_vuelos.sql). `estado`: nueva | ofertada | pagada | entregada | incidencia | sin_plazas | cerrada. */
 export type SolicitudFila = {
   id: number;
   token: string;
@@ -24,9 +27,13 @@ export type SolicitudFila = {
   estado: string;
   oferta_pp: number | null;
   oferta_total: number | null;
+  /** Lo que paga el cliente por el código (total); el resto de `oferta_total` se paga a Iberia. */
+  pago_codigo: number | null;
   instrucciones: string | null;
   codigo: string | null;
   telegram_chat: string | null;
+  /** Mensaje del grupo con la foto del justificante (o el aviso sin foto), mientras no se resuelve. */
+  justificante_msg_id: number | null;
   ip_hash: string | null;
   avisado_espera: number;
   esperando_desde: string | null;

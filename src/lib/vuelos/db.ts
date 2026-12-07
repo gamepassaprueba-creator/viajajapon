@@ -5,7 +5,7 @@ export type { AvisoFila, BorradorEstado, BorradorFila, MensajeFila, SolicitudFil
 
 const COLUMNAS_SOLICITUD = [
   "token", "aviso_id", "ida", "vuelta", "personas", "nombre", "precio_iberia", "estado", "oferta_pp", "oferta_total",
-  "instrucciones", "codigo", "telegram_chat", "ip_hash", "avisado_espera", "esperando_desde", "creado", "actualizado",
+  "pago_codigo", "instrucciones", "codigo", "telegram_chat", "justificante_msg_id", "ip_hash", "avisado_espera", "esperando_desde", "creado", "actualizado",
 ] as const;
 // Lo que se puede cambiar después de crear la fila.
 const EDITABLES_SOLICITUD = new Set<string>(COLUMNAS_SOLICITUD.filter((c) => c !== "token" && c !== "creado"));
@@ -13,7 +13,13 @@ const COLUMNAS_BORRADOR = ["solicitud_id", "tipo", "paso", "datos", "pregunta_ms
 const EDITABLES_BORRADOR = new Set<string>(["paso", "datos", "pregunta_msg_id", "vista_msg_id", "estado"]);
 
 /** Estados en los que un cliente espera respuesta del equipo (para el aviso de los 15 minutos). */
-const ESTADOS_ESPERA = ["nueva", "pagada"];
+const ESTADOS_ESPERA = ["nueva", "pagada", "incidencia"];
+
+/**
+ * Casos que el borrado de los 30 días nunca toca: pago sin código entregado, incidencia abierta (también
+ * devoluciones) y cualquier solicitud con un justificante y sin código (p. ej. tras «No me llega»).
+ */
+export const ESTADOS_PROTEGIDOS = ["pagada", "incidencia"];
 
 function valoresNulos(v: unknown): unknown {
   return v === undefined ? null : v;
@@ -35,11 +41,11 @@ async function actualizarCampos(
 
 // ---------- avisos ----------
 
-/** Avisos con margen amplio; el filtro exacto lo hace `ofertasVisibles`. */
+/** Avisos vistos desde el instante `desde` (ISO) con ida posterior a `ida`; el filtro exacto lo hace `ofertasVisibles`. */
 export async function avisosRecientes(db: D1Database, desde: string, ida: string): Promise<AvisoFila[]> {
   const { results } = await db
     .prepare(
-      "SELECT id, origen, destino, ida, vuelta, noches, precio, visto, creado FROM avisos WHERE visto >= ? AND ida > ? ORDER BY ida",
+      "SELECT id, origen, destino, ida, vuelta, noches, precio, visto, visto_en, creado FROM avisos WHERE visto_en >= ? AND ida > ? ORDER BY ida",
     )
     .bind(desde, ida)
     .all<AvisoFila>();
@@ -58,7 +64,7 @@ export async function crearSolicitud(db: D1Database, datos: Omit<SolicitudFila, 
 
 export function avisoPorId(db: D1Database, id: number): Promise<AvisoFila | null> {
   return db
-    .prepare("SELECT id, origen, destino, ida, vuelta, noches, precio, visto, creado FROM avisos WHERE id = ?")
+    .prepare("SELECT id, origen, destino, ida, vuelta, noches, precio, visto, visto_en, creado FROM avisos WHERE id = ?")
     .bind(id)
     .first<AvisoFila>();
 }
@@ -127,6 +133,24 @@ export async function contarSolicitudesIp(db: D1Database, ipHash: string, desde:
 }
 
 /**
+ * Solicitud abierta (sin oferta aceptada todavía) de la misma persona y las mismas fechas desde `desde`:
+ * si el cliente pulsa dos veces o vuelve a pedirlo, se retoma la suya y el grupo no recibe otra igual.
+ */
+export function solicitudAbiertaIgual(
+  db: D1Database,
+  ipHash: string,
+  d: { ida: string; vuelta: string; personas: number },
+  desde: string,
+): Promise<SolicitudFila | null> {
+  return db
+    .prepare(
+      "SELECT * FROM solicitudes WHERE ip_hash = ? AND ida = ? AND vuelta = ? AND personas = ? AND estado IN ('nueva', 'ofertada') AND creado >= ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(ipHash, d.ida, d.vuelta, d.personas, desde)
+    .first<SolicitudFila>();
+}
+
+/**
  * Marca el aviso de espera como dado, solo si nadie lo ha marcado ni ha cambiado la espera entretanto.
  * Devuelve si lo marcó: así dos pasadas del cron no avisan dos veces.
  */
@@ -140,11 +164,14 @@ export async function marcarAvisado(db: D1Database, id: number, esperandoDesde: 
 
 /** Borra las solicitudes sin actividad desde antes de `antesDe` con sus mensajes y borradores; devuelve cuántas. */
 export async function purgar(db: D1Database, antesDe: string): Promise<number> {
-  const viejas = "(SELECT id FROM solicitudes WHERE actualizado < ?)";
+  const protegidos = ESTADOS_PROTEGIDOS.map((e) => `'${e}'`).join(", ");
+  const viejas =
+    `(SELECT id FROM solicitudes WHERE actualizado < ? AND estado NOT IN (${protegidos}) ` +
+    "AND NOT (codigo IS NULL AND id IN (SELECT solicitud_id FROM mensajes WHERE tipo = 'justificante')))";
   const [, , borradas] = await db.batch([
     db.prepare(`DELETE FROM mensajes WHERE solicitud_id IN ${viejas}`).bind(antesDe),
     db.prepare(`DELETE FROM borradores WHERE solicitud_id IN ${viejas}`).bind(antesDe),
-    db.prepare("DELETE FROM solicitudes WHERE actualizado < ?").bind(antesDe),
+    db.prepare(`DELETE FROM solicitudes WHERE id IN ${viejas}`).bind(antesDe),
   ]);
   return borradas.meta.changes ?? 0;
 }

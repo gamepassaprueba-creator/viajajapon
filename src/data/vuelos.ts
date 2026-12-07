@@ -64,8 +64,8 @@ export function euros(n: number): string {
   return `${signo}${Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} €`;
 }
 
-/** Días que un aviso de precio sigue siendo «reciente» para enseñarlo en la web. */
-export const VUELOS_AVISO_MAX_DIAS = 7;
+/** Horas que un precio visto sigue en la web (desde la hora exacta del aviso); después se retira solo. */
+export const VUELOS_AVISO_MAX_HORAS = 72;
 
 export type VuelosFotoTemporada = {
   etiqueta: string;
@@ -122,6 +122,13 @@ export const VUELOS_VALIDEZ_OFERTA: string | null = null;
 
 /** Usuario del bot de Telegram (enlace «Seguir por Telegram» del chat: t.me/<bot>?start=<token>). */
 export const VUELOS_BOT_TELEGRAM = "viajajaponbot";
+
+/**
+ * Qué pasa si el código falla, el precio sube antes de comprar o el cliente se echa atrás: texto que va en
+ * cada oferta, antes del pago. Lo pacta el titular con el colaborador. Con `null` el bot no deja enviar
+ * ofertas (no se cobra nada sin decir antes cómo se devuelve).
+ */
+export const VUELOS_DEVOLUCIONES: string | null = null;
 
 /** Cómo se llama la casilla del código en iberia.com. `null` = texto genérico. */
 export const VUELOS_CAMPO_CODIGO_IBERIA: string | null = null;

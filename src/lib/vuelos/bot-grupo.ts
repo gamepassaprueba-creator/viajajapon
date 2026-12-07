@@ -1,16 +1,23 @@
-import { VUELOS_ESTIMADO, leerPrecio } from "@/data/vuelos";
+import { VUELOS_DEVOLUCIONES, VUELOS_ESTIMADO, leerPrecio } from "@/data/vuelos";
 import * as db from "./db";
 import { horaMadrid } from "./fecha";
 import { codigoValido, revisarParaCliente } from "./filtro";
 import {
   TEXTOS_CLIENTE,
+  botonIncidencia,
   codigoCliente,
   codigoComoTexto,
   ofertaCliente,
   ofertaComoTexto,
+  textoAvisoPrecioGrupo,
+  textoBorrarFotoTitular,
   textoCambiadoGrupo,
   textoCodigoEntregadoGrupo,
+  textoFaltaConfigGrupo,
   textoHechoGrupo,
+  textoImporteNoValeGrupo,
+  textoIncidenciaGrupo,
+  textoIncidenciaTitular,
   textoNoCompensaGrupo,
   textoNoEnviadoGrupo,
   textoNoLoEnvioGrupo,
@@ -27,14 +34,14 @@ import type { BorradorFila, SolicitudFila } from "./tipos";
 // Consola del grupo del colaborador. Cada pregunta del bot va con respuesta forzada y se apunta en un
 // borrador (`pregunta_msg_id`); la respuesta del grupo se reconoce por el mensaje al que contesta.
 // Nada llega al cliente sin pasar por la vista previa y el botón «Enviar al cliente».
+// Una oferta son tres números (precio de iberia.com ahora, precio final y lo que cuesta el código): el
+// IBAN y el concepto los pone el bot, así nadie los escribe a mano ni los puede cambiar en un mensaje.
 
 const ESTADOS_OFERTA: readonly string[] = ["nueva", "ofertada"];
-const MAX_INSTRUCCIONES = 600;
 const MAX_RESPUESTA = 1000;
 const AHORRO_MINIMO = VUELOS_ESTIMADO?.ahorroMinimo ?? 30;
 
 const AVISO_NUMERO = "Escribe solo el número, por ejemplo 803,5.";
-const AVISO_INSTRUCCIONES = `Escríbelas en un solo mensaje de ${MAX_INSTRUCCIONES} caracteres como mucho.`;
 const AVISO_RESPUESTA = `Escríbela en un solo mensaje de ${MAX_RESPUESTA} caracteres como mucho.`;
 const AVISO_CODIGO = "Ese código no vale: de 4 a 30 letras, números o guiones.";
 // Textos cortos del aviso emergente al pulsar un botón.
@@ -47,7 +54,7 @@ const RE_PREGUNTA_BOT = /(?:^|\n)n\.º \d+ · /;
 type Datos = {
   precioIberia?: number;
   pp?: number;
-  instrucciones?: string;
+  pagoCodigo?: number;
   codigo?: string;
   texto?: string;
   /** Foto del justificante: se le quitan los botones al entregar el código. */
@@ -74,9 +81,18 @@ function atendida({ deps }: Ctx, id: number) {
   return db.actualizarSolicitud(deps.db, id, { avisado_espera: 0, esperando_desde: null });
 }
 
-function pasoInicial(tipo: string, s: SolicitudFila): PasoGrupo {
-  if (tipo === "oferta") return s.precio_iberia === null ? "precio_iberia" : "precio";
+/** La oferta empieza siempre por el precio de iberia.com de ahora: el del aviso puede haber cambiado. */
+function pasoInicial(tipo: string): PasoGrupo {
+  if (tipo === "oferta") return "precio_iberia";
   return tipo === "codigo" ? "codigo" : "respuesta";
+}
+
+/** Lo que falta para poder ofertar (y por tanto cobrar). Vacío = se puede. */
+function faltaParaOfertar(deps: Deps): string[] {
+  const falta: string[] = [];
+  if (!deps.env.VUELOS_IBAN?.trim()) falta.push("el IBAN de cobro");
+  if (!VUELOS_DEVOLUCIONES) falta.push("el texto de devoluciones");
+  return falta;
 }
 
 /** Un borrador en vista previa solo se puede mandar si la solicitud sigue en el paso que toca. */
@@ -100,7 +116,7 @@ async function preguntar(ctx: Ctx, b: BorradorFila, s: SolicitudFila, paso: Paso
 /** Borrador nuevo desde el primer paso. Oferta y código: solo uno vivo por solicitud. */
 async function abrirBorrador(ctx: Ctx, s: SolicitudFila, tipo: string, aMsg: number, datos: Datos = {}, aviso?: string) {
   if (tipo !== "respuesta") await db.descartarBorradores(ctx.deps.db, s.id, tipo);
-  const paso = pasoInicial(tipo, s);
+  const paso = pasoInicial(tipo);
   const b = await db.crearBorrador(ctx.deps.db, {
     solicitud_id: s.id,
     tipo,
@@ -112,7 +128,7 @@ async function abrirBorrador(ctx: Ctx, s: SolicitudFila, tipo: string, aMsg: num
     creado: ctx.deps.ahora().toISOString(),
   });
   await atendida(ctx, s.id);
-  await preguntar(ctx, b, s, paso, aMsg, aviso);
+  await preguntar(ctx, b, s, paso, aMsg, aviso ?? (tipo === "oferta" ? textoAvisoPrecioGrupo(s) : undefined));
 }
 
 /** Empieza otra vez un borrador descartado (Corregir, o el filtro lo paró al enviar). */
@@ -123,6 +139,22 @@ function reabrir(ctx: Ctx, b: BorradorFila, s: SolicitudFila, aMsg: number, avis
 
 async function quitarBotones(ctx: Ctx, msgId: number | null | undefined) {
   if (msgId) await ctx.deps.tg.editarBotones(ctx.grupo, msgId, null);
+}
+
+/**
+ * La foto del justificante sale del grupo en cuanto deja de hacer falta (código entregado o «No me llega»).
+ * Telegram no deja borrar pasadas 48 horas: entonces se quitan sus botones y el titular la borra a mano.
+ * `botonMsgId` es el mensaje cuyo botón se pulsó (la foto o el recordatorio de los 15 minutos).
+ */
+async function borrarJustificante(ctx: Ctx, s: SolicitudFila, botonMsgId: number | null | undefined) {
+  const foto = (await db.solicitudPorId(ctx.deps.db, s.id))?.justificante_msg_id ?? null;
+  if (botonMsgId && botonMsgId !== foto) await quitarBotones(ctx, botonMsgId);
+  if (!foto) return;
+  await db.actualizarSolicitud(ctx.deps.db, s.id, { justificante_msg_id: null });
+  if (await ctx.deps.tg.borrar(ctx.grupo, foto)) return;
+  await quitarBotones(ctx, foto);
+  const titular = ctx.deps.env.TELEGRAM_CHAT_ID;
+  if (titular) await ctx.deps.tg.enviar(titular, textoBorrarFotoTitular(s));
 }
 
 /** Enseña al grupo exactamente lo que verá el cliente, con «Enviar al cliente» y «Corregir». */
@@ -197,16 +229,19 @@ export async function mensajeGrupo(deps: Deps, grupo: string, msg: TelegramMensa
       if (iberia === null) return preguntar(ctx, b, s, "precio_iberia", aMsg);
       const ahorro = iberia * s.personas - Math.round(pp * s.personas);
       if (pp >= iberia || ahorro < AHORRO_MINIMO) return preguntar(ctx, b, s, "precio", aMsg, textoNoCompensaGrupo(ahorro, AHORRO_MINIMO));
-      return preguntar(ctx, b, s, "instrucciones", aMsg, undefined, { ...datos, pp });
+      return preguntar(ctx, b, s, "importe", aMsg, undefined, { ...datos, pp });
     }
-    case "instrucciones": {
+    case "importe": {
       if (datos.pp === undefined) return preguntar(ctx, b, s, "precio", aMsg);
-      if (!texto || texto.length > MAX_INSTRUCCIONES) return preguntar(ctx, b, s, "instrucciones", aMsg, AVISO_INSTRUCCIONES);
-      const r = revisarParaCliente(texto);
-      if (!r.ok) return preguntar(ctx, b, s, "instrucciones", aMsg, textoNoLoEnvioGrupo(r.motivos));
-      const conIberia = { ...s, precio_iberia: datos.precioIberia ?? s.precio_iberia };
-      const plano = ofertaComoTexto(ofertaCliente(conIberia, { porPersona: datos.pp, instrucciones: texto }));
-      return mostrarVista(ctx, b, s, plano, { ...datos, instrucciones: texto }, "instrucciones", aMsg);
+      const n = leerPrecio(texto);
+      if (n === null) return preguntar(ctx, b, s, "importe", aMsg, AVISO_NUMERO);
+      const pagoCodigo = Math.round(n);
+      const total = Math.round(datos.pp * s.personas);
+      if (pagoCodigo <= 0 || pagoCodigo >= total) return preguntar(ctx, b, s, "importe", aMsg, textoImporteNoValeGrupo(total));
+      const nuevos = { ...datos, pagoCodigo };
+      const { mensaje } = mensajeParaCliente(b, s, nuevos, ctx.deps);
+      if (mensaje.tipo !== "oferta") return;
+      return mostrarVista(ctx, b, s, ofertaComoTexto(mensaje.oferta), nuevos, "importe", aMsg);
     }
     case "codigo": {
       const codigo = codigoValido(texto);
@@ -225,7 +260,7 @@ export async function mensajeGrupo(deps: Deps, grupo: string, msg: TelegramMensa
 
 /** Devuelve, si hace falta, un texto corto para el aviso emergente del botón. */
 export async function botonGrupo(deps: Deps, grupo: string, dato: string, msgId: number): Promise<string | undefined> {
-  const m = /^(oferta|sinplazas|pagook|nollega|enviar|corregir):(\d{1,9})$/.exec(dato);
+  const m = /^(oferta|sinplazas|pagook|nollega|incidencia|resuelta|enviar|corregir):(\d{1,9})$/.exec(dato);
   if (!m) return;
   const ctx = { deps, grupo };
   const id = Number(m[2]);
@@ -235,11 +270,17 @@ export async function botonGrupo(deps: Deps, grupo: string, dato: string, msgId:
   const s = await db.solicitudPorId(deps.db, id);
   if (!s) return NO_VALE;
   switch (m[1]) {
-    case "oferta":
+    case "oferta": {
       if (!ESTADOS_OFERTA.includes(s.estado)) return NO_VALE;
+      const falta = faltaParaOfertar(deps);
+      if (falta.length) {
+        await deps.tg.enviar(grupo, textoFaltaConfigGrupo(falta));
+        return;
+      }
       if (s.estado === "ofertada") await deps.tg.enviar(grupo, textoSustituyeGrupo(s));
       await abrirBorrador(ctx, s, "oferta", msgId);
       return;
+    }
     case "pagook":
       if (s.estado !== "pagada") return NO_VALE;
       await abrirBorrador(ctx, s, "codigo", msgId, { fotoMsgId: msgId });
@@ -248,7 +289,26 @@ export async function botonGrupo(deps: Deps, grupo: string, dato: string, msgId:
       return textoFijo(ctx, s, msgId, ESTADOS_OFERTA, "sin_plazas", "oferta", TEXTOS_CLIENTE.sinPlazas, "sinPlazas");
     case "nollega":
       return textoFijo(ctx, s, msgId, ["pagada"], "ofertada", "codigo", TEXTOS_CLIENTE.noLlega, "noLlega");
+    case "incidencia":
+      return abrirIncidencia(ctx, s, msgId);
+    case "resuelta":
+      return textoFijo(ctx, s, msgId, ["incidencia"], "cerrada", "codigo", TEXTOS_CLIENTE.incidenciaCerrada, "incidenciaCerrada");
   }
+}
+
+/**
+ * «Abrir incidencia» (código que no funciona, precio que subió, devolución): el caso queda protegido del
+ * borrado, el cliente sabe que se está mirando y el titular recibe el aviso por privado.
+ */
+async function abrirIncidencia(ctx: Ctx, s: SolicitudFila, msgId: number): Promise<string | undefined> {
+  const { deps, grupo } = ctx;
+  if (!(await db.cambiarEstadoSolicitud(deps.db, s.id, ["entregada", "cerrada"], "incidencia", { avisado_espera: 0, esperando_desde: null })))
+    return NO_VALE;
+  const s2 = { ...s, estado: "incidencia" };
+  await enviarAlCliente(deps, s2, { tipo: "texto", texto: TEXTOS_CLIENTE.incidencia });
+  await quitarBotones(ctx, msgId);
+  await deps.tg.enviar(grupo, textoIncidenciaGrupo(s2), [[{ texto: "Cerrar incidencia", dato: `resuelta:${s.id}` }]]);
+  if (deps.env.TELEGRAM_CHAT_ID) await deps.tg.enviar(deps.env.TELEGRAM_CHAT_ID, textoIncidenciaTitular(s2));
 }
 
 /** «No hay plazas» y «No me llega»: texto fijo nuestro (sin vista previa), una sola vez. */
@@ -265,15 +325,23 @@ async function textoFijo(
   if (!(await db.cambiarEstadoSolicitud(ctx.deps.db, s.id, de, a, { avisado_espera: 0, esperando_desde: null }))) return NO_VALE;
   await db.descartarBorradores(ctx.deps.db, s.id, descartar);
   await enviarAlCliente(ctx.deps, { ...s, estado: a }, { tipo: "texto", texto });
-  await quitarBotones(ctx, msgId);
+  // «No me llega»: la foto de ese justificante ya no sirve (el cliente manda otro).
+  if (hecho === "noLlega") await borrarJustificante(ctx, s, msgId);
+  else await quitarBotones(ctx, msgId);
   await ctx.deps.tg.enviar(ctx.grupo, textoHechoGrupo(s, hecho));
 }
 
-function mensajeParaCliente(b: BorradorFila, s: SolicitudFila, d: Datos): { para: SolicitudFila; mensaje: MensajeParaCliente } {
+function mensajeParaCliente(
+  b: BorradorFila,
+  s: SolicitudFila,
+  d: Datos,
+  deps: Deps,
+): { para: SolicitudFila; mensaje: MensajeParaCliente } {
   if (b.tipo === "oferta") {
     // `estado` decide si la oferta dice que sustituye a otra: en un reintento cuenta el de antes de guardarla.
     const para = { ...s, estado: d.estadoPrevio ?? s.estado, precio_iberia: d.precioIberia ?? s.precio_iberia };
-    return { para, mensaje: { tipo: "oferta", oferta: ofertaCliente(para, { porPersona: d.pp ?? 0, instrucciones: d.instrucciones ?? "" }) } };
+    const oferta = ofertaCliente(para, { porPersona: d.pp ?? 0, pagoCodigo: d.pagoCodigo ?? 0, iban: deps.env.VUELOS_IBAN?.trim() ?? "" });
+    return { para, mensaje: { tipo: "oferta", oferta } };
   }
   if (b.tipo === "codigo") return { para: s, mensaje: { tipo: "codigo", codigo: codigoCliente(s, d.codigo ?? "") } };
   return { para: s, mensaje: { tipo: "texto", texto: d.texto ?? "" } };
@@ -293,6 +361,7 @@ function transicion(s: SolicitudFila, para: SolicitudFila, m: MensajeParaCliente
         precio_iberia: para.precio_iberia,
         oferta_pp: m.oferta.porPersona,
         oferta_total: m.oferta.total,
+        pago_codigo: m.oferta.pagoCodigo,
         instrucciones: m.oferta.instrucciones,
         avisado_espera: 0,
         esperando_desde: null,
@@ -301,6 +370,7 @@ function transicion(s: SolicitudFila, para: SolicitudFila, m: MensajeParaCliente
         precio_iberia: s.precio_iberia,
         oferta_pp: s.oferta_pp,
         oferta_total: s.oferta_total,
+        pago_codigo: s.pago_codigo,
         instrucciones: s.instrucciones,
         ...espera,
       },
@@ -333,7 +403,7 @@ async function enviarBorrador(ctx: Ctx, id: number): Promise<string | undefined>
   if (!(await db.cambiarEstadoBorrador(deps.db, b.id, "vista", "enviado"))) return YA_HECHO;
 
   const datos = leerDatos(b);
-  const { para, mensaje } = mensajeParaCliente(b, s, datos);
+  const { para, mensaje } = mensajeParaCliente(b, s, datos, deps);
   const t = transicion(s, para, mensaje);
   if (t) {
     const guardada = datos.guardada
@@ -370,10 +440,10 @@ async function enviarBorrador(ctx: Ctx, id: number): Promise<string | undefined>
   if (mensaje.tipo === "oferta") {
     await deps.tg.enviar(grupo, textoHechoGrupo(s, "oferta"));
   } else if (mensaje.tipo === "codigo") {
-    await quitarBotones(ctx, datos.fotoMsgId);
+    await borrarJustificante(ctx, s, datos.fotoMsgId);
     const ahora = deps.ahora();
     const minutos = Math.max(0, Math.round((ahora.getTime() - Date.parse(s.creado)) / 60_000));
-    await deps.tg.enviar(grupo, textoCodigoEntregadoGrupo(s, horaMadrid(ahora), minutos));
+    await deps.tg.enviar(grupo, textoCodigoEntregadoGrupo(s, horaMadrid(ahora), minutos), botonIncidencia(s));
   } else {
     await deps.tg.enviar(grupo, textoHechoGrupo(s, "respuesta"));
   }

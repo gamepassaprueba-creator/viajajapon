@@ -1,4 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+
+// El texto de devoluciones lo decide el titular con Boletox (requisito de lanzamiento); aquí uno de prueba.
+const conf = vi.hoisted(() => ({ devoluciones: "Devoluciones: de prueba." as string | null }));
+vi.mock("@/data/vuelos", async (original) => {
+  const real = await original<typeof import("@/data/vuelos")>();
+  return {
+    ...real,
+    get VUELOS_DEVOLUCIONES() {
+      return conf.devoluciones;
+    },
+  };
+});
+
 import { procesarUpdate } from "@/lib/vuelos/bot";
 import * as db from "@/lib/vuelos/db";
 import { TEXTOS_CLIENTE } from "@/lib/vuelos/plantillas";
@@ -15,7 +28,9 @@ const SECRETO = "secreto-de-prueba";
 // 10:30 UTC = 11:30 en Madrid (diciembre); la solicitud es de las 9:00 UTC → 90 minutos.
 const AHORA = new Date("2026-12-02T10:30:00Z");
 const TOKEN = "Tk_".padEnd(43, "x");
-const INSTR = "Transferencia a ES91 2100 0418 4502 0005 1332, concepto VJ12";
+const IBAN = "ES91 2100 0418 4502 0005 1332";
+/** Instrucciones de una oferta anterior (solo para las filas de partida). */
+const INSTR = `transferencia de 80 € a BoletoX25 PLC, IBAN ${IBAN}, concepto VJ-12`;
 
 type Llamada = {
   metodo: string;
@@ -33,6 +48,7 @@ function montar() {
   let siguiente = 1000;
   const llamadas: Llamada[] = [];
   const contestados: string[] = [];
+  const control = { borrarOk: true };
   const tg: Telegram = {
     async enviar(chat, texto, botones) {
       const id = ++siguiente;
@@ -57,6 +73,10 @@ function montar() {
       contestados.push(cbId);
       return true;
     },
+    async borrar(chat, msgId) {
+      llamadas.push({ metodo: "borrar", chat, responde: msgId, id: null });
+      return control.borrarOk;
+    },
   };
   const env = {
     DB: base,
@@ -65,7 +85,8 @@ function montar() {
     TELEGRAM_CHAT_ID: TITULAR,
     TELEGRAM_CHAT_ID_COLABORADOR: GRUPO,
     TELEGRAM_WEBHOOK_SECRET: SECRETO,
-  };
+    VUELOS_IBAN: IBAN,
+  } as Deps["env"];
   const deps: Deps = { db: base, tg, env, ahora: () => AHORA };
 
   let n = 0;
@@ -90,7 +111,7 @@ function montar() {
   const ultima = (f: (l: Llamada) => boolean) => [...llamadas].reverse().find(f);
   const ultimaPregunta = () => ultima((l) => l.metodo === "responderA")!;
   const ultimaVista = () => ultima((l) => l.metodo === "enviar" && l.chat === GRUPO && Boolean(l.botones))!;
-  return { deps, llamadas, contestados, u, ir, alGrupo, alCliente, ultimaPregunta, ultimaVista };
+  return { deps, llamadas, contestados, control, u, ir, alGrupo, alCliente, ultimaPregunta, ultimaVista };
 }
 type M = ReturnType<typeof montar>;
 
@@ -107,9 +128,11 @@ async function solicitud(deps: Deps, p: Partial<SolicitudFila> = {}): Promise<So
     estado: "nueva",
     oferta_pp: null,
     oferta_total: null,
+    pago_codigo: null,
     instrucciones: null,
     codigo: null,
     telegram_chat: CLIENTE,
+    justificante_msg_id: null,
     ip_hash: "h4shX9",
     avisado_espera: 0,
     esperando_desde: "2026-12-02T09:00:00Z",
@@ -129,11 +152,12 @@ const fila = async (m: M, id = 12) => (await db.solicitudPorId(m.deps.db, id))!;
 const mensajesEquipo = async (m: M, id = 12) =>
   (await db.mensajesDesde(m.deps.db, id, 0)).filter((x) => x.de !== "cliente");
 
-/** oferta:12 → precio → instrucciones; devuelve la vista previa. */
-async function hastaVista(m: M, precio = "803,5", instr = INSTR) {
+/** oferta:12 → precio de iberia.com ahora → precio final → importe del código; devuelve la vista previa. */
+async function hastaVista(m: M, precio = "803,5", importe = "80", iberia = "846") {
   await m.ir(m.u.boton("oferta:12"));
+  await m.ir(m.u.respuesta(m.ultimaPregunta().id!, iberia));
   await m.ir(m.u.respuesta(m.ultimaPregunta().id!, precio));
-  await m.ir(m.u.respuesta(m.ultimaPregunta().id!, instr));
+  await m.ir(m.u.respuesta(m.ultimaPregunta().id!, importe));
   return m.ultimaVista();
 }
 const dato = (l: Llamada, i: number) => l.botones![0][i].dato;
@@ -144,21 +168,31 @@ describe("oferta desde el grupo", () => {
     await solicitud(m.deps);
 
     await m.ir(m.u.boton("oferta:12", GRUPO, 77));
+    const p0 = m.ultimaPregunta();
+    expect(p0).toMatchObject({ chat: GRUPO, responde: 77, forzar: true });
+    // Siempre el precio de ahora: el del aviso va de pista, puede haber cambiado.
+    expect(p0.texto).toBe("Último precio visto: 846 € por persona. Comprueba el de ahora.\nn.º 12 · precio de Iberia en iberia.com ahora, por persona en euros");
+
+    await m.ir(m.u.respuesta(p0.id!, "846"));
     const p1 = m.ultimaPregunta();
-    expect(p1).toMatchObject({ chat: GRUPO, responde: 77, forzar: true });
     expect(p1.texto).toContain("n.º 12 · precio final por persona en euros");
 
     await m.ir(m.u.respuesta(p1.id!, "803,5"));
     const p2 = m.ultimaPregunta();
-    expect(p2.texto).toContain("n.º 12 · instrucciones de pago");
+    expect(p2.texto).toContain("n.º 12 · lo que paga el cliente por el código, en total, en euros");
     expect(p2.forzar).toBe(true);
 
-    await m.ir(m.u.respuesta(p2.id!, INSTR));
+    await m.ir(m.u.respuesta(p2.id!, "80"));
     const vista = m.ultimaVista();
     expect(vista.texto).toContain("Vista previa de lo que verá el cliente:");
     expect(vista.texto).toContain("Total: 1.607 € (Iberia 1.692 €)");
-    expect(vista.texto).toContain("Ahorras 85 €");
-    expect(vista.texto).toContain(INSTR);
+    expect(vista.texto).toContain("Ahorro estimado: 85 €");
+    expect(vista.texto).toContain("Código de descuento, a BoletoX25 PLC (Malta): 80 €");
+    expect(vista.texto).toContain("Billete, a Iberia en iberia.com: 1.527 €");
+    // El IBAN y el concepto los pone el bot, no se escriben a mano.
+    expect(vista.texto).toContain(`IBAN ${IBAN}, concepto VJ-12`);
+    expect(vista.texto).toContain("Antes de pagar, entra en iberia.com");
+    expect(vista.texto).toContain("Devoluciones: de prueba.");
     expect(vista.botones![0].map((b) => b.texto)).toEqual(["Enviar al cliente", "Corregir"]);
     expect(dato(vista, 0)).toMatch(/^enviar:\d+$/);
     expect(dato(vista, 1)).toMatch(/^corregir:\d+$/);
@@ -168,15 +202,15 @@ describe("oferta desde el grupo", () => {
     const alCliente = m.alCliente();
     expect(alCliente).toHaveLength(1);
     expect(alCliente[0].texto).toContain("Total: 1.607 €");
-    expect(alCliente[0].texto).toContain("Cómo pagar: " + INSTR);
+    expect(alCliente[0].texto).toContain(INSTR);
 
     const guardados = await mensajesEquipo(m);
     expect(guardados).toHaveLength(1);
     expect(guardados[0].tipo).toBe("oferta");
-    expect(JSON.parse(guardados[0].texto)).toMatchObject({ total: 1607, porPersona: 803.5, totalIberia: 1692, ahorro: 85 });
+    expect(JSON.parse(guardados[0].texto)).toMatchObject({ total: 1607, porPersona: 803.5, totalIberia: 1692, ahorro: 85, pagoCodigo: 80, pagoIberia: 1527 });
 
     const s = await fila(m);
-    expect(s).toMatchObject({ estado: "ofertada", oferta_pp: 803.5, oferta_total: 1607, instrucciones: INSTR });
+    expect(s).toMatchObject({ estado: "ofertada", oferta_pp: 803.5, oferta_total: 1607, pago_codigo: 80, instrucciones: INSTR });
     expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "editarBotones", chat: GRUPO, responde: vista.id, botones: null }));
     expect(m.alGrupo().at(-1)!.texto).toBe("Oferta enviada al cliente de n.º 12.");
   });
@@ -193,15 +227,15 @@ describe("oferta desde el grupo", () => {
     expect(m.contestados).toHaveLength(5); // oferta + 4 enviar: todos los botones contestados (sin rueda girando)
   });
 
-  it("sin precio de Iberia (otras fechas) pregunta primero por él", async () => {
+  it("el precio de iberia.com de ahora sustituye al del aviso (y sin aviso no hay pista)", async () => {
     const m = montar();
     await solicitud(m.deps, { precio_iberia: null });
     await m.ir(m.u.boton("oferta:12"));
-    expect(m.ultimaPregunta().texto).toContain("n.º 12 · precio de Iberia por persona");
+    expect(m.ultimaPregunta().texto).toBe("n.º 12 · precio de Iberia en iberia.com ahora, por persona en euros");
     await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "900"));
     expect(m.ultimaPregunta().texto).toContain("precio final por persona en euros");
     await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "850"));
-    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, INSTR));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "85"));
     const vista = m.ultimaVista();
     expect(vista.texto).toContain("Total: 1.700 € (Iberia 1.800 €)");
     await m.ir(m.u.boton(dato(vista, 0)));
@@ -217,6 +251,7 @@ describe("oferta desde el grupo", () => {
       ["900", /No compensa: el ahorro sería de 0 €; mínimo 30 €\./],
       ["835", /No compensa: el ahorro sería de 22 €; mínimo 30 €\./],
     ];
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "846"));
     for (const [precio, aviso] of casos) {
       const antes = m.ultimaPregunta();
       await m.ir(m.u.respuesta(antes.id!, precio));
@@ -227,35 +262,47 @@ describe("oferta desde el grupo", () => {
       expect(p.forzar).toBe(true);
     }
     await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "830")); // (846 − 830) × 2 = 32 €
-    expect(m.ultimaPregunta().texto).toContain("instrucciones de pago");
+    expect(m.ultimaPregunta().texto).toContain("lo que paga el cliente por el código");
   });
 
-  it("instrucciones con teléfono → sin vista previa y el grupo recibe el motivo", async () => {
+  it("importe del código que no es número, 0 o igual al total → avisa y vuelve a preguntar", async () => {
     const m = montar();
     await solicitud(m.deps);
     await m.ir(m.u.boton("oferta:12"));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "846"));
     await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "803,5"));
-    const antes = m.ultimaPregunta();
-    await m.ir(m.u.respuesta(antes.id!, "Bizum al 612345678"));
+    const casos: [string, RegExp][] = [
+      ["Bizum al 612345678", /número/],
+      ["1607", /más de 0 € y menos que el total \(1\.607 €\)/],
+      ["2000", /menos que el total/],
+    ];
+    for (const [importe, aviso] of casos) {
+      await m.ir(m.u.respuesta(m.ultimaPregunta().id!, importe));
+      expect(m.ultimaPregunta().texto).toMatch(aviso);
+      expect(m.ultimaPregunta().texto).toContain("lo que paga el cliente por el código");
+    }
     expect(m.alGrupo().some((l) => l.botones)).toBe(false);
-    const p = m.ultimaPregunta();
-    expect(p.id).not.toBe(antes.id);
-    expect(p.texto).toContain("No lo envío: lleva un teléfono. Escríbelo otra vez.");
-    expect(p.texto).toContain("instrucciones de pago");
     expect(m.alCliente()).toEqual([]);
-    // Al volver a escribirlas bien, sale la vista previa.
-    await m.ir(m.u.respuesta(p.id!, INSTR));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "80"));
     expect(m.ultimaVista().texto).toContain("Vista previa");
   });
 
-  it("instrucciones de más de 600 caracteres → vuelve a preguntar", async () => {
+  it("sin IBAN o sin texto de devoluciones no se abre ninguna oferta", async () => {
     const m = montar();
     await solicitud(m.deps);
+    m.deps.env.VUELOS_IBAN = " ";
     await m.ir(m.u.boton("oferta:12"));
-    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "803,5"));
-    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "a".repeat(601)));
-    expect(m.ultimaPregunta().texto).toContain("600");
-    expect(m.alGrupo().some((l) => l.botones)).toBe(false);
+    expect(m.alGrupo().at(-1)!.texto).toBe("Todavía no se pueden enviar ofertas: falta el IBAN de cobro. Avisad al titular.");
+    m.deps.env.VUELOS_IBAN = IBAN;
+    conf.devoluciones = null;
+    try {
+      await m.ir(m.u.boton("oferta:12"));
+      expect(m.alGrupo().at(-1)!.texto).toBe("Todavía no se pueden enviar ofertas: falta el texto de devoluciones. Avisad al titular.");
+    } finally {
+      conf.devoluciones = "Devoluciones: de prueba.";
+    }
+    expect(m.llamadas.filter((l) => l.metodo === "responderA")).toEqual([]);
+    expect(m.alCliente()).toEqual([]);
   });
 
   it("corregir:B descarta la vista previa y vuelve a empezar; su enviar ya no vale", async () => {
@@ -264,12 +311,13 @@ describe("oferta desde el grupo", () => {
     const vista = await hastaVista(m);
     await m.ir(m.u.boton(dato(vista, 1)));
     expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "editarBotones", responde: vista.id, botones: null }));
-    expect(m.ultimaPregunta().texto).toContain("precio final por persona en euros");
+    expect(m.ultimaPregunta().texto).toContain("precio de Iberia en iberia.com ahora");
     await m.ir(m.u.boton(dato(vista, 0)));
     expect(m.alCliente()).toEqual([]);
     // La nueva oferta sí sale.
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "846"));
     await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "810"));
-    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, INSTR));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "80"));
     await m.ir(m.u.boton(dato(m.ultimaVista(), 0)));
     expect(m.alCliente()).toHaveLength(1);
     expect(m.alCliente()[0].texto).toContain("Total: 1.620 €");
@@ -279,8 +327,7 @@ describe("oferta desde el grupo", () => {
     const m = montar();
     await solicitud(m.deps);
     const vista = await hastaVista(m);
-    const b = (await db.borradorPorVista(m.deps.db, vista.id!))!;
-    await db.actualizarBorrador(m.deps.db, b.id, { datos: JSON.stringify({ pp: 803.5, instrucciones: "llama al 612 345 678" }) });
+    m.deps.env.VUELOS_IBAN = "llama al 612 345 678"; // un IBAN mal puesto entre la vista y «Enviar»
     await m.ir(m.u.boton(dato(vista, 0)));
     expect(m.alCliente()).toEqual([]);
     expect(m.alGrupo().at(-1)!.texto).toContain("No lo envío: lleva un teléfono");
@@ -371,7 +418,7 @@ describe("seguridad del bot", () => {
     await m.ir(comoGrupo("-100999"));
     expect(m.ultimaPregunta()).toBe(p); // otro bot u otro chat: no
     await m.ir(comoGrupo(GRUPO));
-    expect(m.ultimaPregunta().texto).toContain("instrucciones de pago");
+    expect(m.ultimaPregunta().texto).toContain("precio final por persona");
   });
 
   it("contestar a una pregunta que ya no está activa → pista para usar la última", async () => {
@@ -386,8 +433,8 @@ describe("seguridad del bot", () => {
     expect(pista).toMatchObject({ metodo: "responderA", chat: GRUPO, texto: "Esa pregunta ya no está activa; usa la última." });
     expect(pista.forzar).toBeFalsy();
     // La nueva sigue funcionando.
-    await m.ir(m.u.respuesta(nueva.id!, "803,5"));
-    expect(m.ultimaPregunta().texto).toContain("instrucciones de pago");
+    await m.ir(m.u.respuesta(nueva.id!, "846"));
+    expect(m.ultimaPregunta().texto).toContain("precio final por persona");
   });
 
   it("contestar a la pregunta anterior a una repregunta también da la pista", async () => {
@@ -449,12 +496,11 @@ describe("transiciones seguras al enviar", () => {
   it("el filtro al enviar deshace el cambio de la solicitud", async () => {
     const m = montar();
     await solicitud(m.deps, { estado: "ofertada", oferta_pp: 810, oferta_total: 1620, instrucciones: INSTR, avisado_espera: 1 });
-    const vista = await hastaVista(m);
-    const b = (await db.borradorPorVista(m.deps.db, vista.id!))!;
-    await db.actualizarBorrador(m.deps.db, b.id, { datos: JSON.stringify({ pp: 803.5, instrucciones: "llama al 612 345 678" }) });
+    const vista = await hastaVista(m, "803,5", "90");
+    m.deps.env.VUELOS_IBAN = "llama al 612 345 678";
     await m.ir(m.u.boton(dato(vista, 0)));
     expect(m.alCliente()).toEqual([]);
-    expect(await fila(m)).toMatchObject({ estado: "ofertada", oferta_pp: 810, oferta_total: 1620, instrucciones: INSTR });
+    expect(await fila(m)).toMatchObject({ estado: "ofertada", oferta_pp: 810, oferta_total: 1620, pago_codigo: null, instrucciones: INSTR });
   });
 
   it("otro fallo al enviar: queda guardada, el grupo puede pulsar otra vez y sale una sola", async () => {
@@ -502,8 +548,9 @@ describe("reoferta", () => {
     const aviso = m.alGrupo().find((l) => l.metodo === "enviar")!;
     expect(aviso.texto).toBe("n.º 12 ya tiene una oferta enviada; esta la sustituirá.");
     expect(m.llamadas.indexOf(aviso)).toBeLessThan(m.llamadas.indexOf(m.ultimaPregunta()));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "846"));
     await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "800"));
-    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, INSTR));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "80"));
     const vista = m.ultimaVista();
     expect(vista.texto).toContain("Vista previa de lo que verá el cliente:\n\nOferta actualizada: sustituye a la anterior.\nTu oferta");
     await m.ir(m.u.boton(dato(vista, 0)));
@@ -551,10 +598,19 @@ describe("webhook /api/telegram", () => {
     expect(m.ultimaPregunta().texto).toContain("n.º 12");
   });
 
-  it("apagado → 200 sin hacer nada", async () => {
+  it("en pausa el grupo sigue atendiendo los casos abiertos", async () => {
     const m = montar();
     await solicitud(m.deps);
     const env = { ...m.deps.env, VUELOS_ACTIVO: "0" };
+    const r = await atenderWebhook(conSecreto(m.u.boton("oferta:12")), env, () => m.deps);
+    expect(r.status).toBe(200);
+    expect(m.ultimaPregunta().texto).toContain("n.º 12");
+  });
+
+  it("sin configurar → 200 sin hacer nada", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    const env = { ...m.deps.env, TELEGRAM_CHAT_ID_COLABORADOR: undefined };
     const r = await atenderWebhook(conSecreto(m.u.boton("oferta:12")), env, () => m.deps);
     expect(r.status).toBe(200);
     expect(m.llamadas).toEqual([]);
@@ -581,7 +637,7 @@ describe("webhook /api/telegram", () => {
 describe("pago y código", () => {
   it("pagook → código → vista previa → enviar: entregada y aviso con hora y minutos", async () => {
     const m = montar();
-    await solicitud(m.deps, { estado: "pagada", codigo: null });
+    await solicitud(m.deps, { estado: "pagada", codigo: null, justificante_msg_id: 88 });
     await m.ir(m.u.boton("pagook:12", GRUPO, 88));
     const p = m.ultimaPregunta();
     expect(p).toMatchObject({ responde: 88, forzar: true });
@@ -601,8 +657,31 @@ describe("pago y código", () => {
     expect(m.alCliente()[0].texto).toContain("Tu código de descuento: AB-1234");
     expect(await fila(m)).toMatchObject({ estado: "entregada", codigo: "AB-1234", esperando_desde: null });
     expect(m.alGrupo().at(-1)!.texto).toBe("Código entregado al cliente de n.º 12 a las 11:30: 90 min desde la solicitud.");
-    // Se quitan los botones de la foto del justificante.
+    expect(m.alGrupo().at(-1)!.botones).toEqual([[{ texto: "Abrir incidencia", dato: "incidencia:12" }]]);
+    // La foto del justificante sale del grupo (una sola vez, aunque se pulse dos veces).
+    expect(m.llamadas.filter((l) => l.metodo === "borrar")).toEqual([expect.objectContaining({ chat: GRUPO, responde: 88 })]);
+    expect((await fila(m)).justificante_msg_id).toBeNull();
+  });
+
+  it("pagook desde el recordatorio de los 15 minutos: borra la foto y quita los botones del recordatorio", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "pagada", justificante_msg_id: 88 });
+    await m.ir(m.u.boton("pagook:12", GRUPO, 95));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "AB-1234"));
+    await m.ir(m.u.boton(dato(m.ultimaVista(), 0)));
+    expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "borrar", responde: 88 }));
+    expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "editarBotones", responde: 95, botones: null }));
+  });
+
+  it("si Telegram ya no deja borrar la foto (más de 48 h), quita sus botones y avisa al titular", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "pagada", justificante_msg_id: 88 });
+    m.control.borrarOk = false;
+    await m.ir(m.u.boton("nollega:12", GRUPO, 88));
     expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "editarBotones", responde: 88, botones: null }));
+    const aviso = m.llamadas.find((l) => l.chat === TITULAR)!;
+    expect(aviso.texto).toContain("n.º 12: no he podido borrar del grupo la foto del justificante");
+    expect(aviso.texto).not.toContain("Laura");
   });
 
   it("pagook fuera de «pagada» no pregunta nada", async () => {
@@ -614,11 +693,12 @@ describe("pago y código", () => {
 
   it("nollega: texto fijo al cliente una sola vez y vuelve a «ofertada»", async () => {
     const m = montar();
-    await solicitud(m.deps, { estado: "pagada" });
-    await m.ir(m.u.boton("nollega:12"));
-    await m.ir(m.u.boton("nollega:12"));
+    await solicitud(m.deps, { estado: "pagada", justificante_msg_id: 88 });
+    await m.ir(m.u.boton("nollega:12", GRUPO, 88));
+    await m.ir(m.u.boton("nollega:12", GRUPO, 88));
     expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.noLlega]);
-    expect(await fila(m)).toMatchObject({ estado: "ofertada", esperando_desde: null, avisado_espera: 0 });
+    expect(await fila(m)).toMatchObject({ estado: "ofertada", esperando_desde: null, avisado_espera: 0, justificante_msg_id: null });
+    expect(m.llamadas.filter((l) => l.metodo === "borrar")).toHaveLength(1);
   });
 
   it("sinplazas: texto fijo al cliente una sola vez y estado sin_plazas", async () => {
@@ -636,6 +716,51 @@ describe("pago y código", () => {
     await m.ir(m.u.boton("sinplazas:12"));
     expect(m.alCliente()).toEqual([]);
     expect((await fila(m)).estado).toBe("pagada");
+  });
+});
+
+describe("incidencias", () => {
+  it("«Abrir incidencia»: protege el caso, avisa al cliente, al grupo y al titular; «Cerrar» lo cierra una vez", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "entregada", codigo: "AB-1234", esperando_desde: null });
+    await m.ir(m.u.boton("incidencia:12", GRUPO, 60));
+    await m.ir(m.u.boton("incidencia:12", GRUPO, 60)); // doble pulsación
+    expect((await fila(m)).estado).toBe("incidencia");
+    expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.incidencia]);
+    expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "editarBotones", responde: 60, botones: null }));
+    const enGrupo = m.alGrupo().find((l) => l.texto?.includes("incidencia abierta"))!;
+    expect(enGrupo.texto).not.toContain("Laura");
+    expect(enGrupo.botones).toEqual([[{ texto: "Cerrar incidencia", dato: "resuelta:12" }]]);
+    expect(m.llamadas.filter((l) => l.chat === TITULAR).map((l) => l.texto)).toEqual(["n.º 12 (Laura): incidencia abierta en el grupo."]);
+
+    await m.ir(m.u.boton("resuelta:12", GRUPO, enGrupo.id!));
+    await m.ir(m.u.boton("resuelta:12", GRUPO, enGrupo.id!));
+    expect((await fila(m)).estado).toBe("cerrada");
+    expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.incidencia, TEXTOS_CLIENTE.incidenciaCerrada]);
+    expect(m.alGrupo().at(-1)!.texto).toBe("n.º 12: incidencia cerrada.");
+  });
+
+  it("solo con el código ya entregado: antes no hay incidencia que abrir", async () => {
+    const m = montar();
+    for (const estado of ["nueva", "ofertada", "pagada"]) {
+      await m.deps.db.prepare("DELETE FROM solicitudes").run();
+      await solicitud(m.deps, { estado });
+      await m.ir(m.u.boton("incidencia:12"));
+      expect((await fila(m)).estado).toBe(estado);
+    }
+    expect(m.alCliente()).toEqual([]);
+  });
+
+  it("durante la incidencia el cliente sigue escribiendo y el grupo responde con vista previa", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "incidencia", codigo: "AB-1234", esperando_desde: null });
+    await m.ir(m.u.privado({ text: "Me sigue dando error el código" }));
+    const pregunta = m.alGrupo().at(-1)!;
+    expect(pregunta.texto).toContain("n.º 12: el cliente pregunta");
+    await m.ir(m.u.respuesta(pregunta.id!, "Te mandamos otro en 10 minutos."));
+    await m.ir(m.u.boton(dato(m.ultimaVista(), 0)));
+    expect(m.alCliente().at(-1)!.texto).toBe("Te mandamos otro en 10 minutos.");
+    expect((await fila(m)).estado).toBe("incidencia");
   });
 });
 
@@ -702,8 +827,11 @@ describe("chat privado del cliente", () => {
       }),
     );
     const foto = m.llamadas.find((l) => l.metodo === "foto")!;
-    expect(foto).toMatchObject({ chat: GRUPO, archivo: "gra", texto: "n.º 12: el cliente dice que ha pagado" });
-    expect((await fila(m)).estado).toBe("pagada");
+    expect(foto).toMatchObject({ chat: GRUPO, archivo: "gra" });
+    expect(foto.texto).toContain("n.º 12: el cliente dice que ha pagado");
+    expect(foto.texto).toContain("concepto VJ-12");
+    expect(foto.texto).toContain("la foto sola no basta");
+    expect(await fila(m)).toMatchObject({ estado: "pagada", justificante_msg_id: foto.id });
   });
 
   it("foto sin oferta pendiente → texto fijo", async () => {
@@ -714,9 +842,9 @@ describe("chat privado del cliente", () => {
     expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.sinOfertaPendiente]);
   });
 
-  it("chat sin solicitud, token desconocido o solicitud cerrada → dirige a la web", async () => {
+  it("chat sin solicitud, token desconocido o solicitud sin plazas → dirige a la web", async () => {
     const m = montar();
-    await solicitud(m.deps, { telegram_chat: null, estado: "cerrada" });
+    await solicitud(m.deps, { telegram_chat: null, estado: "sin_plazas" });
     await m.ir(m.u.privado({ text: "hola" }, "1111"));
     await m.ir(m.u.privado({ text: "/start " + "Z".repeat(43) }, "1111"));
     await m.ir(m.u.privado({ text: `/start ${TOKEN}` }, "1111"));
@@ -743,13 +871,17 @@ describe("chat privado del cliente", () => {
     expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.telegramEnlazado]);
   });
 
-  it("/start no enlaza solicitudes entregadas, sin plazas ni cerradas", async () => {
-    for (const estado of ["entregada", "sin_plazas", "cerrada"]) {
-      const m = montar();
-      await solicitud(m.deps, { telegram_chat: null, estado });
-      await m.ir(m.u.privado({ text: `/start ${TOKEN}` }));
-      expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.sinSolicitud]);
-      expect((await fila(m)).telegram_chat).toBeNull();
+  it("/start no enlaza una solicitud sin plazas; con el código entregado sí (por si falla)", async () => {
+    const m = montar();
+    await solicitud(m.deps, { telegram_chat: null, estado: "sin_plazas" });
+    await m.ir(m.u.privado({ text: `/start ${TOKEN}` }));
+    expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.sinSolicitud]);
+    expect((await fila(m)).telegram_chat).toBeNull();
+    for (const estado of ["entregada", "cerrada"]) {
+      const m2 = montar();
+      await solicitud(m2.deps, { telegram_chat: null, estado });
+      await m2.ir(m2.u.privado({ text: `/start ${TOKEN}` }));
+      expect((await fila(m2)).telegram_chat).toBe(CLIENTE);
     }
   });
 

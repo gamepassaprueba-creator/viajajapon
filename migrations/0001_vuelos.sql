@@ -1,6 +1,8 @@
 -- Servicio de vuelos (bot de Telegram como intermediario). Fechas en YYYY-MM-DD.
 
 -- precio = euros por adulto, ida y vuelta, turista.
+-- visto = día (Madrid) en que se vio el precio; visto_en = instante exacto (fecha del correo), para la
+-- caducidad de 72 horas. Dos avisos del mismo día con precios distintos se guardan los dos.
 CREATE TABLE avisos (
   id INTEGER PRIMARY KEY,
   origen TEXT NOT NULL,
@@ -10,13 +12,16 @@ CREATE TABLE avisos (
   noches INTEGER NOT NULL,
   precio INTEGER NOT NULL,
   visto TEXT NOT NULL,
+  visto_en TEXT NOT NULL,
   creado TEXT NOT NULL,
-  UNIQUE (ida, vuelta, visto)
+  UNIQUE (ida, vuelta, visto_en)
 );
 
 -- id = el «n.º» que ve el grupo.
--- estado: nueva | ofertada | pagada | entregada | sin_plazas | cerrada
--- oferta_pp es REAL: una oferta puede ser 803,5 €/persona.
+-- estado: nueva | ofertada | pagada | entregada | incidencia | sin_plazas | cerrada
+-- oferta_pp es REAL: una oferta puede ser 803,5 €/persona. pago_codigo = lo que paga el cliente por el
+-- código (total de la reserva); el resto de oferta_total lo paga a Iberia. justificante_msg_id = la foto
+-- del pago en el grupo, para borrarla en cuanto se resuelve.
 CREATE TABLE solicitudes (
   id INTEGER PRIMARY KEY,
   token TEXT NOT NULL UNIQUE,
@@ -29,9 +34,11 @@ CREATE TABLE solicitudes (
   estado TEXT NOT NULL,
   oferta_pp REAL,
   oferta_total INTEGER,
+  pago_codigo INTEGER,
   instrucciones TEXT,
   codigo TEXT,
   telegram_chat TEXT,
+  justificante_msg_id INTEGER,
   ip_hash TEXT,
   avisado_espera INTEGER NOT NULL DEFAULT 0,
   esperando_desde TEXT,

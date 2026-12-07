@@ -39,7 +39,8 @@ type Horario = { abierto: boolean; apertura: string | null };
 type Local = { id: string; texto: string };
 
 const CLAVE_TOKEN = "vj-vuelos-chat";
-const TERMINADOS = ["entregada", "sin_plazas", "cerrada"];
+/** Solo «sin plazas» cierra la conversación: con el código entregado se sigue atendiendo (incidencias). */
+const TERMINADOS = ["sin_plazas"];
 const RE_NOMBRE = /^[\p{L}][\p{L} '’-]*$/u;
 const CADA_VISIBLE = 4_000;
 const CADA_OCULTA = 30_000;
@@ -220,10 +221,20 @@ function TarjetaOferta({ o }: { o: MensajeOferta }) {
         <span className="text-[28px] font-extrabold">{euros(o.total)}</span>
         {o.totalIberia !== null && <span className="text-sm text-fg-muted line-through">Iberia {euros(o.totalIberia)}</span>}
       </div>
-      {o.ahorro !== null && o.ahorro > 0 && <span className="text-sm font-bold text-success">Ahorras {euros(o.ahorro)}</span>}
-      <span className="text-sm leading-[1.45] break-words">
-        <b>Cómo pagar:</b> {o.instrucciones}
-      </span>
+      {o.ahorro !== null && o.ahorro > 0 && <span className="text-sm font-bold text-success">Ahorro estimado: {euros(o.ahorro)}</span>}
+      <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 rounded-[10px] bg-surface px-3 py-2 text-sm">
+        <dt>Código de descuento, a {o.vendedor}</dt>
+        <dd className="m-0 text-right font-bold">{euros(o.pagoCodigo)}</dd>
+        <dt>Billete, a Iberia en iberia.com</dt>
+        <dd className="m-0 text-right font-bold">{euros(o.pagoIberia)}</dd>
+      </dl>
+      <span className="text-sm font-bold">Cómo seguir:</span>
+      <ol className="m-0 flex list-decimal flex-col gap-0.5 pl-[18px] text-sm leading-normal break-words">
+        {(o.pasos ?? []).map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ol>
+      {o.devoluciones && <span className="text-[13px] leading-[1.45] text-fg-muted">{o.devoluciones}</span>}
     </div>
   );
 }

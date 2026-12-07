@@ -10,7 +10,7 @@ function aEntero(v: unknown): number | undefined {
 
 export async function POST(req: Request) {
   if (!origenPermitido(req)) return prohibido();
-  const deps = await depsVuelos();
+  const deps = await depsVuelos({ nuevas: true });
   if (!deps) return apagado();
 
   const largo = Number(req.headers.get("content-length") ?? 0);

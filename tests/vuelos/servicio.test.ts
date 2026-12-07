@@ -10,7 +10,16 @@ import {
   type Deps,
 } from "@/lib/vuelos/servicio";
 import * as db from "@/lib/vuelos/db";
-import { codigoCliente, ofertaCliente, TEXTOS_CLIENTE, textoPagoGrupo, textoPreguntaGrupo, textoSolicitudGrupo } from "@/lib/vuelos/plantillas";
+import {
+  botonesPago,
+  codigoCliente,
+  ofertaCliente,
+  TEXTOS_CLIENTE,
+  textoPagoGrupo,
+  textoPagoSinFotoGrupo,
+  textoPreguntaGrupo,
+  textoSolicitudGrupo,
+} from "@/lib/vuelos/plantillas";
 import type { Telegram } from "@/lib/vuelos/telegram";
 import type { SolicitudFila } from "@/lib/vuelos/tipos";
 import { d1Falsa } from "./d1-falsa";
@@ -36,6 +45,10 @@ function montar() {
       return true;
     }) as Telegram["editarBotones"],
     contestarBoton: (async () => true) as Telegram["contestarBoton"],
+    borrar: (async (...args: unknown[]) => {
+      llamadas.push({ metodo: "borrar", args });
+      return true;
+    }) as Telegram["borrar"],
   };
   const deps: Deps = {
     db: base,
@@ -46,15 +59,16 @@ function montar() {
   return { deps, llamadas, respuestas };
 }
 
-async function conAviso(deps: Deps, p: Partial<{ ida: string; vuelta: string; precio: number; visto: string }> = {}) {
+async function conAviso(deps: Deps, p: Partial<{ ida: string; vuelta: string; precio: number; visto: string; visto_en: string }> = {}) {
   const a = { ida: "2027-03-10", vuelta: "2027-03-24", precio: 846, visto: "2026-12-01", ...p };
+  const vistoEn = a.visto_en ?? `${a.visto}T09:00:00.000Z`;
   await deps.db
-    .prepare("INSERT OR IGNORE INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, creado) VALUES (?,?,?,?,?,?,?,?)")
-    .bind("Madrid", "Tokio", a.ida, a.vuelta, 14, a.precio, a.visto, "2026-12-01T10:00:00Z")
+    .prepare("INSERT OR IGNORE INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, visto_en, creado) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind("Madrid", "Tokio", a.ida, a.vuelta, 14, a.precio, a.visto, vistoEn, "2026-12-01T10:00:00Z")
     .run();
   const fila = await deps.db
-    .prepare("SELECT id FROM avisos WHERE ida = ? AND vuelta = ? AND visto = ?")
-    .bind(a.ida, a.vuelta, a.visto)
+    .prepare("SELECT id FROM avisos WHERE ida = ? AND vuelta = ? AND visto_en = ?")
+    .bind(a.ida, a.vuelta, vistoEn)
     .first<{ id: number }>();
   return fila!.id;
 }
@@ -87,7 +101,7 @@ describe("nuevaSolicitud", () => {
     expect(s.ip_hash).toBe("ip1");
     const envio = m.llamadas.find((l) => l.metodo === "enviar")!;
     expect(envio.args[0]).toBe(GRUPO);
-    expect(envio.args[1]).toBe(textoSolicitudGrupo(s, "2026-12-01"));
+    expect(envio.args[1]).toBe(textoSolicitudGrupo(s, "2026-12-01T09:00:00.000Z"));
     expect(envio.args[2]).toEqual([
       [
         { texto: "Hacer oferta", dato: `oferta:${s.id}` },
@@ -132,14 +146,14 @@ describe("nuevaSolicitud", () => {
     const s = (await db.solicitudPorToken(m.deps.db, token))!;
     expect(s.aviso_id).toBe(nuevo);
     expect(s.precio_iberia).toBe(846);
-    expect(String(m.llamadas[0].args[1])).toContain("(1 dic)");
+    expect(String(m.llamadas[0].args[1])).toContain("(1 dic, 10:00)");
   });
 
   it("un aviso de otra ruta con las mismas fechas no lo sustituye", async () => {
     const viejo = await conAviso(m.deps, { visto: "2026-11-20", ida: "2027-04-01", vuelta: "2027-04-10" });
     await m.deps.db
-      .prepare("INSERT INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, creado) VALUES (?,?,?,?,?,?,?,?)")
-      .bind("Barcelona", "Tokio", "2027-04-01", "2027-04-10", 9, 846, "2026-12-01", "2026-12-01T10:00:00Z")
+      .prepare("INSERT INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, visto_en, creado) VALUES (?,?,?,?,?,?,?,?,?)")
+      .bind("Barcelona", "Tokio", "2027-04-01", "2027-04-10", 9, 846, "2026-12-01", "2026-12-01T09:00:00.000Z", "2026-12-01T10:00:00Z")
       .run();
     await expect(nuevaSolicitud(m.deps, { ...DATOS, avisoId: viejo })).rejects.toMatchObject({ codigo: "caducado" });
   });
@@ -185,16 +199,29 @@ describe("nuevaSolicitud", () => {
 
   it("la sexta solicitud de la misma IP en una hora da «limite»", async () => {
     const f = { ida: "2027-05-01", vuelta: "2027-05-15" };
-    for (let i = 0; i < 5; i++) await nuevaSolicitud(m.deps, { ...DATOS, ...f });
-    await expect(nuevaSolicitud(m.deps, { ...DATOS, ...f })).rejects.toMatchObject({ codigo: "limite" });
+    for (let i = 0; i < 5; i++) await nuevaSolicitud(m.deps, { ...DATOS, ...f, personas: i + 1 });
+    await expect(nuevaSolicitud(m.deps, { ...DATOS, ...f, personas: 6 })).rejects.toMatchObject({ codigo: "limite" });
     await expect(nuevaSolicitud(m.deps, { ...DATOS, ...f, ipHash: "otra" })).resolves.toBeTruthy();
+  });
+
+  it("la misma petición repetida (doble clic, recarga) devuelve el mismo chat y no avisa otra vez al grupo", async () => {
+    const f = { ida: "2027-05-01", vuelta: "2027-05-15" };
+    const a = await nuevaSolicitud(m.deps, { ...DATOS, ...f });
+    const b = await nuevaSolicitud(m.deps, { ...DATOS, ...f });
+    expect(b.token).toBe(a.token);
+    expect(m.llamadas.filter((l) => l.metodo === "enviar")).toHaveLength(1);
+    // Otra IP, otras personas o una solicitud ya pagada sí cuentan como nuevas.
+    expect((await nuevaSolicitud(m.deps, { ...DATOS, ...f, ipHash: "otra" })).token).not.toBe(a.token);
+    expect((await nuevaSolicitud(m.deps, { ...DATOS, ...f, personas: 3 })).token).not.toBe(a.token);
+    await m.deps.db.prepare("UPDATE solicitudes SET estado = 'pagada' WHERE token = ?").bind(a.token).run();
+    expect((await nuevaSolicitud(m.deps, { ...DATOS, ...f })).token).not.toBe(a.token);
   });
 
   it("las solicitudes de hace más de una hora no cuentan", async () => {
     const f = { ida: "2027-05-01", vuelta: "2027-05-15" };
-    for (let i = 0; i < 5; i++) await nuevaSolicitud(m.deps, { ...DATOS, ...f });
+    for (let i = 0; i < 5; i++) await nuevaSolicitud(m.deps, { ...DATOS, ...f, personas: i + 1 });
     await m.deps.db.prepare("UPDATE solicitudes SET creado = ?").bind("2026-12-02T08:59:00.000Z").run();
-    await expect(nuevaSolicitud(m.deps, { ...DATOS, ...f })).resolves.toBeTruthy();
+    await expect(nuevaSolicitud(m.deps, { ...DATOS, ...f, personas: 6 })).resolves.toBeTruthy();
   });
 
   it("si Telegram falla, la solicitud se queda y devuelve el token", async () => {
@@ -227,18 +254,35 @@ describe("mensajeDeCliente", () => {
     expect(b).toMatchObject({ solicitud_id: s.id, tipo: "respuesta", paso: "pregunta", estado: "abierto", datos: "{}" });
   });
 
-  it("rechaza texto vacío, de más de 1000 caracteres y estados cerrados", async () => {
+  it("rechaza texto vacío, de más de 1000 caracteres y «sin plazas»", async () => {
     const m = montar();
     let s = await crear(m.deps);
     await expect(mensajeDeCliente(m.deps, s, "   ")).rejects.toMatchObject({ codigo: "datos" });
     await expect(mensajeDeCliente(m.deps, s, "a".repeat(1001))).rejects.toMatchObject({ codigo: "datos" });
     await expect(mensajeDeCliente(m.deps, s, "a".repeat(1000))).resolves.toBeUndefined();
-    for (const estado of ["entregada", "sin_plazas", "cerrada"]) {
-      s = await enEstado(m.deps, s, estado);
-      await expect(mensajeDeCliente(m.deps, s, "hola")).rejects.toMatchObject({ codigo: "estado" });
-    }
+    s = await enEstado(m.deps, s, "sin_plazas");
+    await expect(mensajeDeCliente(m.deps, s, "hola")).rejects.toMatchObject({ codigo: "estado" });
     s = await enEstado(m.deps, s, "ofertada");
     await expect(mensajeDeCliente(m.deps, s, "hola")).resolves.toBeUndefined();
+  });
+
+  it("con el código ya entregado se le sigue atendiendo, con el botón «Abrir incidencia»", async () => {
+    const m = montar();
+    let s = await crear(m.deps);
+    for (const estado of ["entregada", "cerrada"]) {
+      s = await enEstado(m.deps, s, estado);
+      m.llamadas.length = 0;
+      await mensajeDeCliente(m.deps, s, "El código no funciona");
+      expect(m.llamadas[0].args[2]).toEqual([[{ texto: "Abrir incidencia", dato: `incidencia:${s.id}` }]]);
+    }
+  });
+
+  it("en una incidencia, la pregunta vuelve a contar la espera de 15 minutos", async () => {
+    const m = montar();
+    let s = await enEstado(m.deps, await crear(m.deps), "incidencia", { esperando_desde: null, avisado_espera: 1 });
+    await mensajeDeCliente(m.deps, s, "¿Hay novedades?");
+    s = (await db.solicitudPorId(m.deps.db, s.id))!;
+    expect(s).toMatchObject({ esperando_desde: AHORA.toISOString(), avisado_espera: 0 });
   });
 });
 
@@ -275,7 +319,7 @@ describe("justificanteDeCliente", () => {
     expect(f.args[2]).toBe(textoPagoGrupo(s));
     expect(f.args[3]).toEqual([
       [
-        { texto: "Pago correcto", dato: `pagook:${s.id}` },
+        { texto: "Ingreso comprobado", dato: `pagook:${s.id}` },
         { texto: "No me llega", dato: `nollega:${s.id}` },
       ],
     ]);
@@ -311,15 +355,21 @@ describe("justificanteDeCliente", () => {
     await expect(justificanteDeCliente(m.deps, s, "AgACAgQ-file-id")).resolves.toBeUndefined();
   });
 
-  it("si la foto no llega al grupo, falla y no cambia el estado", async () => {
+  it("si la foto no llega al grupo, el pago no se pierde: sigue en pagada y el grupo recibe el aviso sin foto", async () => {
     const m = montar();
     let s = await crear(m.deps);
     s = await enEstado(m.deps, s, "ofertada");
-    m.respuestas.ok = false;
+    m.llamadas.length = 0;
+    m.deps.tg.foto = (async () => null) as Telegram["foto"];
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(justificanteDeCliente(m.deps, s, png())).rejects.toMatchObject({ codigo: "envio" });
+    await expect(justificanteDeCliente(m.deps, s, png())).resolves.toBeUndefined();
     spy.mockRestore();
-    expect((await db.solicitudPorId(m.deps.db, s.id))!.estado).toBe("ofertada");
+    expect((await db.solicitudPorId(m.deps.db, s.id))!.estado).toBe("pagada");
+    const aviso = m.llamadas.find((l) => l.metodo === "enviar" && l.args[0] === GRUPO)!;
+    expect(aviso.args[1]).toBe(textoPagoSinFotoGrupo(s));
+    expect(aviso.args[2]).toEqual(botonesPago(s));
+    // Un segundo justificante ya no entra: el pago está en curso.
+    await expect(justificanteDeCliente(m.deps, s, png())).rejects.toMatchObject({ codigo: "estado" });
   });
 });
 
@@ -341,7 +391,7 @@ describe("enviarAlCliente", () => {
   it("bloquea ofertas con porcentaje o enlaces ajenos, y códigos con el mismo filtro", async () => {
     const m = montar();
     const s = await crear(m.deps);
-    const mala = ofertaCliente(s, { porPersona: 800, instrucciones: "Paga en https://estafa.example/ya, un 15 % menos" });
+    const mala = ofertaCliente(s, { porPersona: 800, pagoCodigo: 80, iban: "https://estafa.example/ya, un 15 % menos" });
     await expect(enviarAlCliente(m.deps, s, { tipo: "oferta", oferta: mala })).rejects.toMatchObject({ codigo: "filtro" });
     const cod = { codigo: "ABC123", pasos: ["Escríbeme a juan@example.com"] };
     await expect(enviarAlCliente(m.deps, s, { tipo: "codigo", codigo: cod })).rejects.toMatchObject({ codigo: "filtro" });
@@ -353,7 +403,7 @@ describe("enviarAlCliente", () => {
     let s = await crear(m.deps);
     s = await enEstado(m.deps, s, "nueva", { telegram_chat: "555" });
     m.llamadas.length = 0;
-    const oferta = ofertaCliente(s, { porPersona: 800, instrucciones: "Transferencia a la cuenta que te indicamos." });
+    const oferta = ofertaCliente(s, { porPersona: 800, pagoCodigo: 80, iban: "ES00 0000 0000 0000 0000 0000" });
     await enviarAlCliente(m.deps, s, { tipo: "oferta", oferta });
     await enviarAlCliente(m.deps, s, { tipo: "codigo", codigo: codigoCliente(s, "VIAJA-1234") });
     await enviarAlCliente(m.deps, s, { tipo: "aviso", texto: TEXTOS_CLIENTE.mirando });

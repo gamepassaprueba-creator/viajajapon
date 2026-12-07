@@ -65,7 +65,8 @@ ${texto}`.slice(0, 3500);
     }
 
     const fechaCorreo = correo.date ? new Date(correo.date) : ahora;
-    const visto = fechaMadrid(Number.isNaN(fechaCorreo.getTime()) ? ahora : fechaCorreo);
+    const vistoEn = Number.isNaN(fechaCorreo.getTime()) || fechaCorreo > ahora ? ahora : fechaCorreo;
+    const visto = fechaMadrid(vistoEn);
     const avisos = leerAvisoGoogleFlights(texto, visto.anio, visto.mes);
 
     if (avisos.length === 0) {
@@ -78,9 +79,9 @@ ${texto}`.slice(0, 3500);
 
     for (const a of avisos) {
       await env.DB.prepare(
-        "INSERT OR IGNORE INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR IGNORE INTO avisos (origen, destino, ida, vuelta, noches, precio, visto, visto_en, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
-        .bind(a.origen, a.destino, a.ida, a.vuelta, a.noches, a.precio, visto.dia, ahora.toISOString())
+        .bind(a.origen, a.destino, a.ida, a.vuelta, a.noches, a.precio, visto.dia, vistoEn.toISOString(), ahora.toISOString())
         .run();
     }
   } catch (error) {

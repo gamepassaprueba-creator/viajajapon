@@ -21,7 +21,10 @@ function abrirChat(p: Peticion) {
 
 const PAUSA = "Servicio en pausa: vuelve pronto";
 
-/** Botón que abre el chat. Con el servicio apagado queda desactivado y, si se da `pausa`, lo dice. */
+/**
+ * Botón que abre el chat. En pausa queda desactivado y, si se da `pausa`, lo dice; «Habla con nosotros»
+ * sigue activo para quien ya tiene una conversación abierta.
+ */
 export function BotonChat({
   tipo,
   className,
@@ -34,7 +37,8 @@ export function BotonChat({
   pausa?: string;
 }) {
   const { cargado, activo } = useCampana();
-  const apagado = cargado && !activo;
+  const conCaso = tipo === "hablar" && cargado && tokenGuardado() !== null;
+  const apagado = cargado && !activo && !conCaso;
   return (
     <button
       type="button"
@@ -74,7 +78,7 @@ function TarjetaOferta({ o, activo }: { o: OfertaVisible; activo: boolean }) {
             {o.temporada}
           </span>
           <span className="ml-auto rounded-full bg-success px-3 py-1.5 text-[13px] font-extrabold text-white">
-            Ahorras {euros(o.ahorro)}
+            Ahorro estimado {euros(o.ahorro)}
           </span>
         </div>
       </div>
