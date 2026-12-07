@@ -11,6 +11,7 @@ import {
   VUELOS_PRIORIDAD,
   VUELOS_VISTO_EN,
   VUELOS_ESTIMADO,
+  VUELOS_EN_PAUSA,
   calcularEstimado,
   euros,
 } from "@/data/vuelos";
@@ -37,6 +38,7 @@ function isAllowedOrigin(req: Request) {
 
 function isConfigured() {
   return Boolean(
+    !VUELOS_EN_PAUSA &&
     process.env.VUELOS_ACTIVO === "1" && process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID,
   );
 }
