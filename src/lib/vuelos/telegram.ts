@@ -102,10 +102,14 @@ export type TelegramMensaje = {
   message_id: number;
   chat: TelegramChat;
   from?: { id: number; is_bot?: boolean };
+  /** Administrador anónimo o canal: el mensaje va firmado por este chat. */
+  sender_chat?: TelegramChat;
   text?: string;
   photo?: TelegramFoto[];
   document?: { file_id: string; mime_type?: string };
-  reply_to_message?: { message_id: number };
+  reply_to_message?: { message_id: number; text?: string; from?: { id: number; is_bot?: boolean } };
+  /** El grupo pasó a supergrupo: su id cambia y hay que actualizar TELEGRAM_CHAT_ID_COLABORADOR. */
+  migrate_to_chat_id?: number;
 };
 export type TelegramBoton = { id: string; data?: string; message?: TelegramMensaje };
 export type TelegramUpdate = { update_id?: number; message?: TelegramMensaje; callback_query?: TelegramBoton };

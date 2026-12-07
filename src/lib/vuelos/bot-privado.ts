@@ -7,6 +7,8 @@ import type { TelegramFoto, TelegramMensaje } from "./telegram";
 
 const RE_START = /^\/start(?:@\w+)?(?:\s+(\S+))?$/;
 const RE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** Solicitudes terminadas: ya no se enlazan a ningún chat. */
+const ESTADOS_SIN_ENLACE = ["entregada", "sin_plazas", "cerrada"];
 
 /** Respuesta fija a ese chat: no lleva datos de ninguna solicitud, así que no se guarda. */
 async function fijo(deps: Deps, chat: string, texto: string) {
@@ -53,12 +55,14 @@ function mayor(fotos: TelegramFoto[]): TelegramFoto {
 
 async function empezar(deps: Deps, chat: string, token: string | undefined) {
   const s = token && RE_TOKEN.test(token) ? await db.solicitudPorToken(deps.db, token) : null;
-  if (!s || s.estado === "cerrada") {
+  if (!s || ESTADOS_SIN_ENLACE.includes(s.estado)) {
     // «/start» a secas desde un chat ya enlazado: se le repite lo último.
     const enlazada = token ? null : await db.solicitudPorTelegram(deps.db, chat);
     if (enlazada && (await reenviarUltimoAlCliente(deps, enlazada))) return;
     return fijo(deps, chat, TEXTOS_CLIENTE.sinSolicitud);
   }
+  // Quien tenga el enlace no puede llevarse la conversación de otro Telegram ya conectado.
+  if (s.telegram_chat && s.telegram_chat !== chat) return fijo(deps, chat, TEXTOS_CLIENTE.enlaceOcupado);
   await db.actualizarSolicitud(deps.db, s.id, { telegram_chat: chat });
   const conChat = { ...s, telegram_chat: chat };
   const confirmacion = await enviarAlCliente(deps, conChat, { tipo: "texto", texto: TEXTOS_CLIENTE.telegramEnlazado });

@@ -13,6 +13,8 @@ export type MensajeOferta = {
   porPersona: number;
   instrucciones: string;
   validez: string | null;
+  /** true si sustituye a una oferta ya enviada (la solicitud estaba en «ofertada»). */
+  actualizada: boolean;
 };
 
 /** Tarjeta con el código que ve el cliente. */
@@ -146,6 +148,18 @@ export function textoHechoGrupo(s: SolicitudFila, que: HechoGrupo): string {
   }
 }
 
+export function textoSustituyeGrupo(s: SolicitudFila): string {
+  return `n.º ${s.id} ya tiene una oferta enviada; esta la sustituirá.`;
+}
+
+export function textoCambiadoGrupo(s: SolicitudFila): string {
+  return `n.º ${s.id} ha cambiado de estado; no lo envío.`;
+}
+
+export function textoNoEnviadoGrupo(s: SolicitudFila): string {
+  return `Guardada pero no se pudo enviar: n.º ${s.id}. Pulsa otra vez.`;
+}
+
 /** `hora` en Madrid (HH:MM); `minutos` desde que se creó la solicitud. */
 export function textoCodigoEntregadoGrupo(s: SolicitudFila, hora: string, minutos: number): string {
   return `Código entregado al cliente de n.º ${s.id} a las ${hora}: ${minutos} min desde la solicitud.`;
@@ -162,7 +176,9 @@ export const TEXTOS_CLIENTE = {
   noLlega:
     "Todavía no nos consta el pago. Comprueba que lo has hecho tal como indica la oferta y mándanos el justificante otra vez.",
   pagoRecibido: (s: SolicitudFila) => `Recibido, ${s.nombre}. Lo comprobamos y te mandamos el código aquí.`,
+  ofertaActualizada: "Oferta actualizada: sustituye a la anterior.",
   telegramEnlazado: "Hecho: a partir de ahora también te escribimos aquí.",
+  enlaceOcupado: "Este enlace ya está conectado a otro Telegram. Si eres tú, escríbenos desde la web.",
   // Respuestas fijas del chat privado de Telegram (no llevan datos de ninguna solicitud).
   sinSolicitud: "Para hablar con nosotros entra en viajajapon.com/vuelos-a-japon",
   comoFoto: "Mándalo como foto, por favor.",
@@ -186,6 +202,7 @@ export function ofertaCliente(s: SolicitudFila, o: { porPersona: number; instruc
     porPersona: o.porPersona,
     instrucciones: o.instrucciones,
     validez: VUELOS_VALIDEZ_OFERTA,
+    actualizada: s.estado === "ofertada",
   };
 }
 
@@ -205,6 +222,7 @@ export function codigoCliente(s: SolicitudFila, codigo: string): MensajeCodigo {
 /** Misma tarjeta en texto plano, para quien sigue la conversación por Telegram. */
 export function ofertaComoTexto(m: MensajeOferta): string {
   const lineas = [
+    ...(m.actualizada ? [TEXTOS_CLIENTE.ofertaActualizada] : []),
     m.validez ? `Tu oferta · válida ${m.validez}` : "Tu oferta",
     `${m.ruta} · ${m.fechas} · ${personas(m.personas)}`,
     m.totalIberia === null ? `Total: ${euros(m.total)}` : `Total: ${euros(m.total)} (Iberia ${euros(m.totalIberia)})`,

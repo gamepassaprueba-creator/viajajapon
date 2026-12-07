@@ -190,6 +190,16 @@ export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archiv
     if (!tipos.includes(archivo.type) || archivo.size < 1 || archivo.size > VUELOS_CAPTURA_MAX) throw new ErrorVuelos("datos");
   } else if (!archivo) throw new ErrorVuelos("datos");
 
+  // Primero el cambio de estado, condicional: si la solicitud ya no está en «ofertada» (ya hay otro pago en
+  // curso, o el grupo dijo que no hay plazas), no se acepta este justificante.
+  const iso = deps.ahora().toISOString();
+  const pagada = await db.cambiarEstadoSolicitud(deps.db, s.id, ["ofertada"], "pagada", {
+    esperando_desde: iso,
+    avisado_espera: 0,
+    actualizado: iso,
+  });
+  if (!pagada) throw new ErrorVuelos("estado");
+
   const enviado = await deps.tg.foto(grupo(deps.env), archivo, textoPagoGrupo(s), [
     [
       { texto: "Pago correcto", dato: `pagook:${s.id}` },
@@ -198,12 +208,15 @@ export async function justificanteDeCliente(deps: Deps, s: SolicitudFila, archiv
   ]);
   if (enviado === null) {
     console.error("[vuelos] telegram", "justificante");
+    // Sin foto en el grupo no hay pago que comprobar: vuelve a «ofertada» para que el cliente reintente.
+    await db.cambiarEstadoSolicitud(deps.db, s.id, ["pagada"], "ofertada", {
+      esperando_desde: s.esperando_desde,
+      avisado_espera: s.avisado_espera,
+    });
     throw new ErrorVuelos("envio");
   }
 
-  const iso = deps.ahora().toISOString();
   await db.anadirMensajeCliente(deps.db, s.id, "justificante", "justificante", iso);
-  await db.actualizarSolicitud(deps.db, s.id, { estado: "pagada", esperando_desde: iso, avisado_espera: 0, actualizado: iso });
   try {
     await enviarAlCliente(deps, { ...s, estado: "pagada" }, { tipo: "texto", texto: TEXTOS_CLIENTE.pagoRecibido(s) });
   } catch (e) {

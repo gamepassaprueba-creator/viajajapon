@@ -73,7 +73,7 @@ function montar() {
   const u = {
     boton: (dato: string, chat = GRUPO, msgId = 1): TelegramUpdate => ({
       update_id: ++n,
-      callback_query: { id: `cb${n}`, data: dato, message: { message_id: msgId, chat: chatDe(chat, "supergroup") } },
+      callback_query: { id: `cb${n}`, data: dato, message: { message_id: msgId, chat: chatDe(chat, chat.startsWith("-") ? "supergroup" : "private") } },
     }),
     respuesta: (aMsg: number, text: string, chat = GRUPO): TelegramUpdate => ({
       update_id: ++n,
@@ -313,23 +313,211 @@ describe("oferta desde el grupo", () => {
 });
 
 describe("seguridad del bot", () => {
+  const conLog = () => vi.spyOn(console, "error").mockImplementation(() => {});
+
   it("un botón desde un chat que no es el grupo no hace nada (pero se contesta)", async () => {
     const m = montar();
     await solicitud(m.deps);
+    const log = conLog();
     await m.ir(m.u.boton("oferta:12", "-100999"));
     await m.ir(m.u.boton("oferta:12", CLIENTE));
     expect(m.llamadas).toEqual([]);
     expect(m.contestados).toHaveLength(2);
     expect(await m.deps.db.prepare("SELECT COUNT(*) AS n FROM borradores").first<{ n: number }>()).toEqual({ n: 0 });
+    // Solo el grupo ajeno deja rastro (sin ids); el privado no.
+    expect(log.mock.calls).toEqual([["[vuelos] bot", "grupo"]]);
+    log.mockRestore();
   });
 
-  it("una respuesta desde otro grupo a una pregunta del bot no cuenta", async () => {
+  it("una respuesta desde otro grupo a una pregunta del bot no cuenta y se registra", async () => {
     const m = montar();
     await solicitud(m.deps);
     await m.ir(m.u.boton("oferta:12"));
     const p = m.ultimaPregunta();
+    const log = conLog();
     await m.ir(m.u.respuesta(p.id!, "803,5", "-100999"));
     expect(m.ultimaPregunta()).toBe(p);
+    expect(log.mock.calls).toEqual([["[vuelos] bot", "grupo"]]);
+    log.mockRestore();
+  });
+
+  it("el aviso de migración del grupo se registra y no hace nada más", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    const log = conLog();
+    await m.ir({ update_id: 1, message: { message_id: 9, chat: { id: Number(GRUPO), type: "group" }, migrate_to_chat_id: -100600 } });
+    expect(m.llamadas).toEqual([]);
+    expect(log.mock.calls).toEqual([["[vuelos] bot", "grupo"]]);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/100600|100500/);
+    log.mockRestore();
+  });
+
+  it("un administrador anónimo (escribe «como el grupo») cuenta como el grupo", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    await m.ir(m.u.boton("oferta:12"));
+    const p = m.ultimaPregunta();
+    const comoGrupo = (sender: string): TelegramUpdate => ({
+      update_id: 50,
+      message: {
+        message_id: 600,
+        chat: { id: Number(GRUPO), type: "supergroup" },
+        from: { id: 1087968824, is_bot: true },
+        sender_chat: { id: Number(sender), type: "supergroup" },
+        text: "803,5",
+        reply_to_message: { message_id: p.id! },
+      },
+    });
+    await m.ir(comoGrupo("-100999"));
+    expect(m.ultimaPregunta()).toBe(p); // otro bot u otro chat: no
+    await m.ir(comoGrupo(GRUPO));
+    expect(m.ultimaPregunta().texto).toContain("instrucciones de pago");
+  });
+
+  it("contestar a una pregunta que ya no está activa → pista para usar la última", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    await m.ir(m.u.boton("oferta:12"));
+    const vieja = m.ultimaPregunta();
+    await m.ir(m.u.boton("oferta:12")); // descarta el borrador de la primera
+    const nueva = m.ultimaPregunta();
+    await m.ir(m.u.respuesta(vieja.id!, "803,5"));
+    const pista = m.llamadas.at(-1)!;
+    expect(pista).toMatchObject({ metodo: "responderA", chat: GRUPO, texto: "Esa pregunta ya no está activa; usa la última." });
+    expect(pista.forzar).toBeFalsy();
+    // La nueva sigue funcionando.
+    await m.ir(m.u.respuesta(nueva.id!, "803,5"));
+    expect(m.ultimaPregunta().texto).toContain("instrucciones de pago");
+  });
+
+  it("contestar a la pregunta anterior a una repregunta también da la pista", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    await m.ir(m.u.boton("oferta:12"));
+    const primera = m.ultimaPregunta();
+    await m.ir(m.u.respuesta(primera.id!, "mucho")); // repregunta: la primera deja de estar activa
+    const up = m.u.respuesta(primera.id!, "803,5");
+    up.message!.reply_to_message = { message_id: primera.id!, text: primera.texto, from: { id: 7, is_bot: true } };
+    await m.ir(up);
+    expect(m.llamadas.at(-1)!.texto).toBe("Esa pregunta ya no está activa; usa la última.");
+  });
+});
+
+describe("transiciones seguras al enviar", () => {
+  /** Hace que guardar mensajes del equipo falle `veces` veces (fallo de la BD, no del filtro). */
+  function bdQueFalla(m: M, veces: number) {
+    const real = m.deps.db;
+    let quedan = veces;
+    m.deps.db = {
+      ...real,
+      prepare: (sql: string) => {
+        if (sql.startsWith("INSERT INTO mensajes") && quedan > 0) {
+          quedan--;
+          throw new Error("D1_ERROR");
+        }
+        return real.prepare(sql);
+      },
+    };
+  }
+
+  it("un pago que llega entre la vista previa y «Enviar» de una reoferta → no se envía", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "ofertada", oferta_pp: 810, oferta_total: 1620, instrucciones: INSTR });
+    const vista = await hastaVista(m, "800");
+    await db.actualizarSolicitud(m.deps.db, 12, { estado: "pagada" }); // el cliente mandó el justificante
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente()).toEqual([]);
+    expect(m.alGrupo().at(-1)!.texto).toBe("n.º 12 ha cambiado de estado; no lo envío.");
+    expect(await fila(m)).toMatchObject({ estado: "pagada", oferta_pp: 810, oferta_total: 1620 });
+    expect((await db.borradorPorVista(m.deps.db, vista.id!))!.estado).toBe("descartado");
+    expect(m.llamadas).toContainEqual(expect.objectContaining({ metodo: "editarBotones", responde: vista.id, botones: null }));
+  });
+
+  it("código: si «No me llega» lo devolvió a ofertada, «Enviar» no manda el código", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "pagada" });
+    await m.ir(m.u.boton("pagook:12", GRUPO, 88));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "AB-1234"));
+    const vista = m.ultimaVista();
+    await db.actualizarSolicitud(m.deps.db, 12, { estado: "ofertada" }); // nollega pulsado a la vez
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente()).toEqual([]);
+    expect(m.alGrupo().at(-1)!.texto).toBe("n.º 12 ha cambiado de estado; no lo envío.");
+    expect(await fila(m)).toMatchObject({ estado: "ofertada", codigo: null });
+  });
+
+  it("el filtro al enviar deshace el cambio de la solicitud", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "ofertada", oferta_pp: 810, oferta_total: 1620, instrucciones: INSTR, avisado_espera: 1 });
+    const vista = await hastaVista(m);
+    const b = (await db.borradorPorVista(m.deps.db, vista.id!))!;
+    await db.actualizarBorrador(m.deps.db, b.id, { datos: JSON.stringify({ pp: 803.5, instrucciones: "llama al 612 345 678" }) });
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente()).toEqual([]);
+    expect(await fila(m)).toMatchObject({ estado: "ofertada", oferta_pp: 810, oferta_total: 1620, instrucciones: INSTR });
+  });
+
+  it("otro fallo al enviar: queda guardada, el grupo puede pulsar otra vez y sale una sola", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    const vista = await hastaVista(m);
+    bdQueFalla(m, 1);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente()).toEqual([]);
+    expect(m.alGrupo().at(-1)!.texto).toBe("Guardada pero no se pudo enviar: n.º 12. Pulsa otra vez.");
+    expect(await fila(m)).toMatchObject({ estado: "ofertada", oferta_total: 1607 });
+    expect((await db.borradorPorVista(m.deps.db, vista.id!))!.estado).toBe("vista");
+    expect(log).toHaveBeenCalledWith("[vuelos] bot", "Error");
+    log.mockRestore();
+    await m.ir(m.u.boton(dato(vista, 0)));
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente()).toHaveLength(1);
+    expect(m.alCliente()[0].texto).not.toContain("sustituye"); // el reintento no es una oferta nueva
+    expect(m.alGrupo().at(-1)!.texto).toBe("Oferta enviada al cliente de n.º 12.");
+  });
+
+  it("lo mismo con el código: el reintento lo entrega aunque ya esté en «entregada»", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "pagada" });
+    await m.ir(m.u.boton("pagook:12"));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "AB-1234"));
+    const vista = m.ultimaVista();
+    bdQueFalla(m, 1);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await m.ir(m.u.boton(dato(vista, 0)));
+    log.mockRestore();
+    expect(await fila(m)).toMatchObject({ estado: "entregada", codigo: "AB-1234" });
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente().map((l) => l.texto).filter((x) => x?.includes("AB-1234"))).toHaveLength(1);
+    expect(m.alGrupo().at(-1)!.texto).toMatch(/^Código entregado al cliente de n\.º 12/);
+  });
+});
+
+describe("reoferta", () => {
+  it("en «ofertada» el grupo sabe que sustituye y el cliente lo lee primero", async () => {
+    const m = montar();
+    await solicitud(m.deps, { estado: "ofertada", oferta_pp: 810, oferta_total: 1620, instrucciones: INSTR });
+    await m.ir(m.u.boton("oferta:12", GRUPO, 77));
+    const aviso = m.alGrupo().find((l) => l.metodo === "enviar")!;
+    expect(aviso.texto).toBe("n.º 12 ya tiene una oferta enviada; esta la sustituirá.");
+    expect(m.llamadas.indexOf(aviso)).toBeLessThan(m.llamadas.indexOf(m.ultimaPregunta()));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, "800"));
+    await m.ir(m.u.respuesta(m.ultimaPregunta().id!, INSTR));
+    const vista = m.ultimaVista();
+    expect(vista.texto).toContain("Vista previa de lo que verá el cliente:\n\nOferta actualizada: sustituye a la anterior.\nTu oferta");
+    await m.ir(m.u.boton(dato(vista, 0)));
+    expect(m.alCliente()).toHaveLength(1);
+    expect(m.alCliente()[0].texto!.startsWith("Oferta actualizada: sustituye a la anterior.\n")).toBe(true);
+    expect(await fila(m)).toMatchObject({ estado: "ofertada", oferta_pp: 800, oferta_total: 1600 });
+  });
+
+  it("la primera oferta no lleva el aviso", async () => {
+    const m = montar();
+    await solicitud(m.deps);
+    const vista = await hastaVista(m);
+    expect(vista.texto).not.toContain("sustituye");
+    expect(m.alGrupo().some((l) => l.texto?.includes("sustituirá"))).toBe(false);
   });
 });
 
@@ -536,6 +724,33 @@ describe("chat privado del cliente", () => {
     expect(a1111).toEqual(Array(3).fill(TEXTOS_CLIENTE.sinSolicitud));
     expect(TEXTOS_CLIENTE.sinSolicitud).toBe("Para hablar con nosotros entra en viajajapon.com/vuelos-a-japon");
     expect((await fila(m)).telegram_chat).toBeNull();
+  });
+
+  it("/start con un enlace ya conectado a otro Telegram → no se reenlaza", async () => {
+    const m = montar();
+    await solicitud(m.deps, { telegram_chat: "5555" });
+    await m.ir(m.u.privado({ text: `/start ${TOKEN}` }));
+    expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.enlaceOcupado]);
+    expect((await fila(m)).telegram_chat).toBe("5555");
+    expect(m.llamadas.filter((l) => l.chat === "5555")).toEqual([]);
+    expect(await mensajesEquipo(m)).toEqual([]);
+  });
+
+  it("/start desde el mismo chat ya enlazado sí vale", async () => {
+    const m = montar();
+    await solicitud(m.deps); // telegram_chat = CLIENTE
+    await m.ir(m.u.privado({ text: `/start ${TOKEN}` }));
+    expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.telegramEnlazado]);
+  });
+
+  it("/start no enlaza solicitudes entregadas, sin plazas ni cerradas", async () => {
+    for (const estado of ["entregada", "sin_plazas", "cerrada"]) {
+      const m = montar();
+      await solicitud(m.deps, { telegram_chat: null, estado });
+      await m.ir(m.u.privado({ text: `/start ${TOKEN}` }));
+      expect(m.alCliente().map((l) => l.texto)).toEqual([TEXTOS_CLIENTE.sinSolicitud]);
+      expect((await fila(m)).telegram_chat).toBeNull();
+    }
   });
 
   it("el chat privado del titular no se trata como cliente", async () => {

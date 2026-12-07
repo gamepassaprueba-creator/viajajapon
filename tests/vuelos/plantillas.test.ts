@@ -101,6 +101,13 @@ describe("plantillas del cliente", () => {
     expect(o.ruta).toBe("Madrid – Tokio directo");
     expect(o.validez).toBeNull();
   });
+  it("una oferta sobre una solicitud ya ofertada avisa de que sustituye a la anterior", () => {
+    const nueva = ofertaComoTexto(ofertaCliente(sol(), { porPersona: 803.5, instrucciones: INSTR }));
+    const otra = ofertaComoTexto(ofertaCliente(sol({ estado: "ofertada" }), { porPersona: 803.5, instrucciones: INSTR }));
+    expect(nueva).not.toContain("sustituye");
+    expect(otra.split("\n")[0]).toBe("Oferta actualizada: sustituye a la anterior.");
+    expect(revisarParaCliente(otra).ok).toBe(true);
+  });
   it("sin precio de Iberia no hay comparación", () => {
     const o = ofertaCliente(sol({ precio_iberia: null }), { porPersona: 800, instrucciones: "x" });
     expect(o.totalIberia).toBeNull();
@@ -154,6 +161,9 @@ const ARGS_GRUPO: Record<string, (s: SolicitudFila) => unknown[]> = {
   textoNoCompensaGrupo: () => [22, 30],
   textoHechoGrupo: (s) => [s, "oferta"],
   textoCodigoEntregadoGrupo: (s) => [s, "11:30", 90],
+  textoSustituyeGrupo: (s) => [s],
+  textoCambiadoGrupo: (s) => [s],
+  textoNoEnviadoGrupo: (s) => [s],
 };
 
 type Plantillas = typeof import("@/lib/vuelos/plantillas");
@@ -182,7 +192,10 @@ function barrer(M: Plantillas, s: SolicitudFila) {
       }
     } else if (nombre === "ofertaCliente") cliente.push(JSON.stringify(oferta));
     else if (nombre === "codigoCliente") cliente.push(JSON.stringify(codigo));
-    else if (nombre === "ofertaComoTexto") cliente.push((valor as typeof M.ofertaComoTexto)(oferta));
+    else if (nombre === "ofertaComoTexto") {
+      cliente.push((valor as typeof M.ofertaComoTexto)(oferta));
+      cliente.push((valor as typeof M.ofertaComoTexto)(M.ofertaCliente({ ...s, estado: "ofertada" }, { porPersona: 803.5, instrucciones: "x" })));
+    }
     else if (nombre === "codigoComoTexto") cliente.push((valor as typeof M.codigoComoTexto)(codigo));
     else sinClasificar.push(nombre);
   }
@@ -213,8 +226,8 @@ describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, val
     const M = await cargar(valores);
     const { grupo, cliente, sinClasificar } = barrer(M, sol());
     expect(sinClasificar).toEqual([]);
-    expect(grupo.length).toBe(10);
-    expect(cliente.length).toBe(16);
+    expect(grupo.length).toBe(13);
+    expect(cliente.length).toBe(19);
   });
   it("ningún texto del grupo lleva nombre, chat ni hash", async () => {
     const M = await cargar(valores);

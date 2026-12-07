@@ -252,6 +252,16 @@ describe("justificanteDeCliente", () => {
     expect(m.llamadas.filter((l) => l.metodo === "foto")).toHaveLength(0);
   });
 
+  it("si en la BD ya no está en ofertada (dos justificantes a la vez), falla sin mandar nada", async () => {
+    const m = montar();
+    const s = await enEstado(m.deps, await crear(m.deps), "ofertada");
+    await db.actualizarSolicitud(m.deps.db, s.id, { estado: "pagada" }); // otro justificante ganó
+    const antes = m.llamadas.length;
+    await expect(justificanteDeCliente(m.deps, s, png())).rejects.toMatchObject({ codigo: "estado" });
+    expect(m.llamadas.slice(antes)).toEqual([]);
+    expect((await db.mensajesDesde(m.deps.db, s.id, 0)).filter((x) => x.tipo === "justificante")).toEqual([]);
+  });
+
   it("manda solo la foto al grupo, pasa a pagada y contesta al cliente", async () => {
     const m = montar();
     let s = await crear(m.deps);

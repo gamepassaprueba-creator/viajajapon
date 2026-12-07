@@ -8,11 +8,14 @@ import {
   codigoComoTexto,
   ofertaCliente,
   ofertaComoTexto,
+  textoCambiadoGrupo,
   textoCodigoEntregadoGrupo,
   textoHechoGrupo,
   textoNoCompensaGrupo,
+  textoNoEnviadoGrupo,
   textoNoLoEnvioGrupo,
   textoPasoGrupo,
+  textoSustituyeGrupo,
   textoVistaPreviaGrupo,
   type HechoGrupo,
   type PasoGrupo,
@@ -37,6 +40,9 @@ const AVISO_CODIGO = "Ese código no vale: de 4 a 30 letras, números o guiones.
 // Textos cortos del aviso emergente al pulsar un botón.
 const NO_VALE = "Ya no vale: la solicitud ha cambiado.";
 const YA_HECHO = "Ya está hecho.";
+const PISTA_PREGUNTA = "Esa pregunta ya no está activa; usa la última.";
+// Las preguntas del bot terminan en una línea «n.º N · …» (textoPasoGrupo).
+const RE_PREGUNTA_BOT = /(?:^|\n)n\.º \d+ · /;
 
 type Datos = {
   precioIberia?: number;
@@ -46,6 +52,10 @@ type Datos = {
   texto?: string;
   /** Foto del justificante: se le quitan los botones al entregar el código. */
   fotoMsgId?: number;
+  /** La solicitud ya se guardó en un intento anterior, pero el envío al cliente falló. */
+  guardada?: boolean;
+  /** Estado de la solicitud antes de ese intento (para que el reintento sea la misma oferta). */
+  estadoPrevio?: string;
 };
 
 type Ctx = { deps: Deps; grupo: string };
@@ -135,14 +145,25 @@ async function mostrarVista(ctx: Ctx, b: BorradorFila, s: SolicitudFila, plano: 
 
 // ---------- respuestas del grupo a las preguntas del bot ----------
 
+const aMsgDe = (msg: TelegramMensaje) => msg.message_id;
+
+async function pista(ctx: Ctx, aMsg: number) {
+  await ctx.deps.tg.responderA(ctx.grupo, aMsg, PISTA_PREGUNTA);
+}
+
 export async function mensajeGrupo(deps: Deps, grupo: string, msg: TelegramMensaje): Promise<void> {
   const ref = msg.reply_to_message?.message_id;
   if (typeof ref !== "number") return; // el resto de la conversación del grupo no es para el bot
   const ctx = { deps, grupo };
   let b = await db.borradorPorPregunta(deps.db, ref);
-  if (!b) return;
+  if (!b) {
+    // Contestó a una pregunta vieja del bot (antes de una repregunta).
+    const r = msg.reply_to_message;
+    if (r?.from?.is_bot && RE_PREGUNTA_BOT.test(r.text ?? "")) await pista(ctx, aMsgDe(msg));
+    return;
+  }
   if (b.estado !== "abierto") {
-    if (b.tipo !== "respuesta") return;
+    if (b.tipo !== "respuesta") return pista(ctx, aMsgDe(msg));
     // Otra contestación a la misma pregunta del cliente: va en un borrador nuevo.
     b = await db.crearBorrador(deps.db, {
       solicitud_id: b.solicitud_id,
@@ -216,6 +237,7 @@ export async function botonGrupo(deps: Deps, grupo: string, dato: string, msgId:
   switch (m[1]) {
     case "oferta":
       if (!ESTADOS_OFERTA.includes(s.estado)) return NO_VALE;
+      if (s.estado === "ofertada") await deps.tg.enviar(grupo, textoSustituyeGrupo(s));
       await abrirBorrador(ctx, s, "oferta", msgId);
       return;
     case "pagook":
@@ -249,66 +271,110 @@ async function textoFijo(
 
 function mensajeParaCliente(b: BorradorFila, s: SolicitudFila, d: Datos): { para: SolicitudFila; mensaje: MensajeParaCliente } {
   if (b.tipo === "oferta") {
-    const para = { ...s, precio_iberia: d.precioIberia ?? s.precio_iberia };
+    // `estado` decide si la oferta dice que sustituye a otra: en un reintento cuenta el de antes de guardarla.
+    const para = { ...s, estado: d.estadoPrevio ?? s.estado, precio_iberia: d.precioIberia ?? s.precio_iberia };
     return { para, mensaje: { tipo: "oferta", oferta: ofertaCliente(para, { porPersona: d.pp ?? 0, instrucciones: d.instrucciones ?? "" }) } };
   }
   if (b.tipo === "codigo") return { para: s, mensaje: { tipo: "codigo", codigo: codigoCliente(s, d.codigo ?? "") } };
   return { para: s, mensaje: { tipo: "texto", texto: d.texto ?? "" } };
 }
 
+type Cambios = Parameters<typeof db.cambiarEstadoSolicitud>[4];
+type Transicion = { de: readonly string[]; a: string; cambios: Cambios; deshacer: Cambios };
+
+/** Qué cambia en la solicitud al enviar (y cómo volver atrás si el filtro lo para). Respuestas: nada. */
+function transicion(s: SolicitudFila, para: SolicitudFila, m: MensajeParaCliente): Transicion | null {
+  const espera = { avisado_espera: s.avisado_espera, esperando_desde: s.esperando_desde };
+  if (m.tipo === "oferta") {
+    return {
+      de: ESTADOS_OFERTA,
+      a: "ofertada",
+      cambios: {
+        precio_iberia: para.precio_iberia,
+        oferta_pp: m.oferta.porPersona,
+        oferta_total: m.oferta.total,
+        instrucciones: m.oferta.instrucciones,
+        avisado_espera: 0,
+        esperando_desde: null,
+      },
+      deshacer: {
+        precio_iberia: s.precio_iberia,
+        oferta_pp: s.oferta_pp,
+        oferta_total: s.oferta_total,
+        instrucciones: s.instrucciones,
+        ...espera,
+      },
+    };
+  }
+  if (m.tipo === "codigo") {
+    return {
+      de: ["pagada"],
+      a: "entregada",
+      cambios: { codigo: m.codigo.codigo, avisado_espera: 0, esperando_desde: null },
+      deshacer: { codigo: s.codigo, ...espera },
+    };
+  }
+  return null;
+}
+
+/**
+ * «Enviar al cliente». Orden: cerrojo del borrador (vista → enviado), luego la solicitud con una transición
+ * condicional (si cambió de estado entretanto, p. ej. llegó un pago, no se envía nada) y por último
+ * enviarAlCliente. Si el filtro lo para, se deshace la transición; si falla otra cosa, queda guardada y el
+ * borrador vuelve a «vista» para pulsar otra vez.
+ */
 async function enviarBorrador(ctx: Ctx, id: number): Promise<string | undefined> {
   const { deps, grupo } = ctx;
   const b = await db.borradorPorId(deps.db, id);
   if (!b || b.estado !== "vista") return YA_HECHO;
   const s = await db.solicitudPorId(deps.db, b.solicitud_id);
   if (!s) return NO_VALE;
-  if (!sigueValido(b, s)) {
-    if (await db.cambiarEstadoBorrador(deps.db, b.id, "vista", "descartado")) await quitarBotones(ctx, b.vista_msg_id);
-    return NO_VALE;
-  }
-  // La transición condicional es el cerrojo: con dos pulsaciones solo una cambia la fila.
+  // El cerrojo: con dos pulsaciones solo una cambia la fila.
   if (!(await db.cambiarEstadoBorrador(deps.db, b.id, "vista", "enviado"))) return YA_HECHO;
 
   const datos = leerDatos(b);
   const { para, mensaje } = mensajeParaCliente(b, s, datos);
+  const t = transicion(s, para, mensaje);
+  if (t) {
+    const guardada = datos.guardada
+      ? s.estado === t.a
+      : await db.cambiarEstadoSolicitud(deps.db, s.id, t.de, t.a, t.cambios);
+    if (!guardada) {
+      await db.actualizarBorrador(deps.db, b.id, { estado: "descartado" });
+      await quitarBotones(ctx, b.vista_msg_id);
+      await deps.tg.enviar(grupo, textoCambiadoGrupo(s));
+      return NO_VALE;
+    }
+  } else {
+    await atendida(ctx, s.id);
+  }
+
   try {
     await enviarAlCliente(deps, para, mensaje);
   } catch (e) {
     if (e instanceof ErrorVuelos && e.codigo === "filtro") {
+      if (t && !datos.guardada) await db.cambiarEstadoSolicitud(deps.db, s.id, [t.a], s.estado, t.deshacer);
       await db.actualizarBorrador(deps.db, b.id, { estado: "descartado" });
       await quitarBotones(ctx, b.vista_msg_id);
       await reabrir(ctx, b, s, b.vista_msg_id ?? b.pregunta_msg_id ?? 0, textoNoLoEnvioGrupo(e.motivos ?? []));
       return;
     }
-    await db.cambiarEstadoBorrador(deps.db, b.id, "enviado", "vista"); // no salió nada: se puede reintentar
-    throw e;
+    console.error("[vuelos] bot", e instanceof Error ? e.name : "error");
+    const reintento: Datos = { ...datos, guardada: t !== null, estadoPrevio: datos.estadoPrevio ?? s.estado };
+    await db.actualizarBorrador(deps.db, b.id, { estado: "vista", datos: JSON.stringify(reintento) });
+    await deps.tg.enviar(grupo, textoNoEnviadoGrupo(s));
+    return;
   }
   await quitarBotones(ctx, b.vista_msg_id);
 
   if (mensaje.tipo === "oferta") {
-    await db.actualizarSolicitud(deps.db, s.id, {
-      precio_iberia: para.precio_iberia,
-      oferta_pp: mensaje.oferta.porPersona,
-      oferta_total: mensaje.oferta.total,
-      instrucciones: mensaje.oferta.instrucciones,
-      estado: "ofertada",
-      avisado_espera: 0,
-      esperando_desde: null,
-    });
     await deps.tg.enviar(grupo, textoHechoGrupo(s, "oferta"));
   } else if (mensaje.tipo === "codigo") {
-    await db.actualizarSolicitud(deps.db, s.id, {
-      codigo: mensaje.codigo.codigo,
-      estado: "entregada",
-      avisado_espera: 0,
-      esperando_desde: null,
-    });
     await quitarBotones(ctx, datos.fotoMsgId);
     const ahora = deps.ahora();
     const minutos = Math.max(0, Math.round((ahora.getTime() - Date.parse(s.creado)) / 60_000));
     await deps.tg.enviar(grupo, textoCodigoEntregadoGrupo(s, horaMadrid(ahora), minutos));
   } else {
-    await atendida(ctx, s.id);
     await deps.tg.enviar(grupo, textoHechoGrupo(s, "respuesta"));
   }
 }
