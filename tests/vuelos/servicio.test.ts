@@ -405,6 +405,22 @@ describe("respuestaChat", () => {
     expect((await respuestaChat(m.deps, s, r.mensajes[0].id)).mensajes).toHaveLength(1);
   });
 
+  it("fuera de horario, el chat dice cuándo se contesta y respuestaChat lo marca cerrado", async () => {
+    const m = montar();
+    const deMadrugada = new Date("2026-12-02T01:00:00Z"); // 2:00 en Madrid
+    m.deps.ahora = () => deMadrugada;
+    const s = await crear(m.deps);
+    const msgs = await db.mensajesDesde(m.deps.db, s.id, 0);
+    expect(msgs.map((x) => x.texto)).toEqual([TEXTOS_CLIENTE.recibido(s), TEXTOS_CLIENTE.fueraDeHorario("hoy a las 9:00")]);
+    expect((await respuestaChat(m.deps, s, 0)).horario).toEqual({ abierto: false, apertura: "hoy a las 9:00" });
+  });
+
+  it("dentro de horario no añade el aviso de horario", async () => {
+    const m = montar();
+    const s = await crear(m.deps);
+    expect((await db.mensajesDesde(m.deps.db, s.id, 0)).map((x) => x.texto)).toEqual([TEXTOS_CLIENTE.recibido(s)]);
+  });
+
   it("sin precio de Iberia, precioNuestro es null", async () => {
     const m = montar();
     const { token } = await nuevaSolicitud(m.deps, { ...DATOS, ida: "2027-05-01", vuelta: "2027-05-15" });

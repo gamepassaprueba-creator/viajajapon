@@ -94,6 +94,11 @@ export function textoEsperaGrupo(s: SolicitudFila, minutos = 15): string {
   return `n.º ${s.id} lleva ${minutos} min sin respuesta. Al cliente le he dicho que lo estamos mirando.`;
 }
 
+/** Solo para el privado del titular: puede llevar el nombre de pila del cliente. */
+export function textoEsperaTitular(s: SolicitudFila, minutos = 15): string {
+  return `n.º ${s.id} (${s.nombre}) lleva ${minutos} min sin respuesta del grupo.`;
+}
+
 /** Lo que el bot pide al grupo en cada paso (con respuesta forzada). */
 export type PasoGrupo = "precio_iberia" | "precio" | "instrucciones" | "codigo" | "respuesta";
 
@@ -171,6 +176,7 @@ export const TEXTOS_CLIENTE = {
   recibido: (s: SolicitudFila) =>
     `Gracias, ${s.nombre}. Ya lo estamos mirando: en unos minutos te escribimos aquí con el precio final para ${personas(s.personas)}.`,
   mirando: "Seguimos con ello: en cuanto tengamos el precio final te escribimos aquí.",
+  mirandoPago: "Seguimos con ello: en cuanto comprobemos el pago te mandamos el código aquí.",
   sinPlazas:
     "Hemos mirado esas fechas y ahora mismo no podemos mejorarte el precio. Si quieres, prueba con otras fechas y lo volvemos a mirar.",
   noLlega:

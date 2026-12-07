@@ -2,6 +2,7 @@ import { VUELOS_AVISO_MAX_DIAS, VUELOS_CAPTURA_MAX, VUELOS_CAPTURA_TIPOS, calcul
 import * as db from "./db";
 import type { D1Database, VuelosEnv } from "./entorno";
 import { hoyMadrid } from "./fecha";
+import { enHorario, textoApertura } from "./horario";
 import { revisarParaCliente, type Motivo } from "./filtro";
 import { ofertasVisibles } from "./ofertas";
 import {
@@ -154,6 +155,8 @@ export async function nuevaSolicitud(deps: Deps, datos: DatosSolicitud): Promise
   if (enviado === null) console.error("[vuelos] telegram", "grupo");
 
   await enviarAlCliente(deps, s, { tipo: "texto", texto: recibido });
+  // Fuera de horario, el chat dice cuándo se contesta (el aviso de los 15 min también espera a esa hora).
+  if (!enHorario(ahora)) await enviarAlCliente(deps, s, { tipo: "aviso", texto: TEXTOS_CLIENTE.fueraDeHorario(textoApertura(ahora)) });
   return { token: s.token };
 }
 
@@ -163,7 +166,9 @@ export async function mensajeDeCliente(deps: Deps, s: SolicitudFila, texto: stri
   if (limpio.length < 1 || limpio.length > 1000) throw new ErrorVuelos("datos");
   if (ESTADOS_SIN_CHAT.includes(s.estado)) throw new ErrorVuelos("estado");
 
-  await db.anadirMensajeCliente(deps.db, s.id, "texto", limpio, deps.ahora().toISOString());
+  const iso = deps.ahora().toISOString();
+  await db.anadirMensajeCliente(deps.db, s.id, "texto", limpio, iso);
+  await db.actualizarSolicitud(deps.db, s.id, { actualizado: iso }); // cuenta para el borrado a los 30 días
   const msgId = await deps.tg.enviar(grupo(deps.env), textoPreguntaGrupo(s, limpio));
   if (msgId === null) {
     console.error("[vuelos] telegram", "pregunta");
@@ -304,7 +309,8 @@ export async function respuestaChat(deps: Deps, s: SolicitudFila, desde: number)
       precioNuestro: s.precio_iberia === null ? null : (calcularEstimado(String(s.precio_iberia), 1)?.porPersona ?? null),
     },
     mensajes: mensajes.map(({ id, de, tipo, texto, creado }) => ({ id, de, tipo, texto, creado })),
-    // Marcador: la tarea del horario conecta aquí el horario real.
-    horario: { abierto: true, apertura: null },
+    horario: enHorario(deps.ahora())
+      ? { abierto: true, apertura: null }
+      : { abierto: false, apertura: textoApertura(deps.ahora()) },
   };
 }

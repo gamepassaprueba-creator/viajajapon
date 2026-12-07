@@ -126,13 +126,25 @@ export async function contarSolicitudesIp(db: D1Database, ipHash: string, desde:
   return r?.n ?? 0;
 }
 
-/** Borra las solicitudes creadas antes de `antesDe` con sus mensajes y borradores; devuelve cuántas. */
+/**
+ * Marca el aviso de espera como dado, solo si nadie lo ha marcado ni ha cambiado la espera entretanto.
+ * Devuelve si lo marcó: así dos pasadas del cron no avisan dos veces.
+ */
+export async function marcarAvisado(db: D1Database, id: number, esperandoDesde: string): Promise<boolean> {
+  const r = await db
+    .prepare("UPDATE solicitudes SET avisado_espera = 1 WHERE id = ? AND avisado_espera = 0 AND esperando_desde = ?")
+    .bind(id, esperandoDesde)
+    .run();
+  return (r.meta.changes ?? 0) > 0;
+}
+
+/** Borra las solicitudes sin actividad desde antes de `antesDe` con sus mensajes y borradores; devuelve cuántas. */
 export async function purgar(db: D1Database, antesDe: string): Promise<number> {
-  const viejas = "(SELECT id FROM solicitudes WHERE creado < ?)";
+  const viejas = "(SELECT id FROM solicitudes WHERE actualizado < ?)";
   const [, , borradas] = await db.batch([
     db.prepare(`DELETE FROM mensajes WHERE solicitud_id IN ${viejas}`).bind(antesDe),
     db.prepare(`DELETE FROM borradores WHERE solicitud_id IN ${viejas}`).bind(antesDe),
-    db.prepare("DELETE FROM solicitudes WHERE creado < ?").bind(antesDe),
+    db.prepare("DELETE FROM solicitudes WHERE actualizado < ?").bind(antesDe),
   ]);
   return borradas.meta.changes ?? 0;
 }

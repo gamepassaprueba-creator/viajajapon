@@ -147,6 +147,7 @@ const EXCLUIDAS: Record<string, string> = {
   fechasCortas: "ayudante de formato de fechas",
   fechasLargas: "ayudante de formato de fechas",
   RUTA_POR_DEFECTO: "constante de ruta; sale dentro de la solicitud de grupo y de la oferta, que sí se barren",
+  textoEsperaTitular: "solo va al privado del titular (lleva el nombre a propósito); ni al grupo ni al cliente",
 };
 
 const PREGUNTA = "Soy Laura, ¿hay maleta? Mi chat 99887766";
@@ -227,7 +228,7 @@ describe.each(Object.entries(VARIANTES))("barrido de exportaciones %s", (_n, val
     const { grupo, cliente, sinClasificar } = barrer(M, sol());
     expect(sinClasificar).toEqual([]);
     expect(grupo.length).toBe(13);
-    expect(cliente.length).toBe(19);
+    expect(cliente.length).toBe(20);
   });
   it("ningún texto del grupo lleva nombre, chat ni hash", async () => {
     const M = await cargar(valores);

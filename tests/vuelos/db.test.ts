@@ -69,7 +69,7 @@ describe("db", () => {
 
   it("solicitudesEsperando, contarSolicitudesIp y purgar", async () => {
     const d = d1Falsa();
-    const vieja = await db.crearSolicitud(d, base({ esperando_desde: "2026-12-02T09:00:00.000Z", creado: "2026-10-01T00:00:00.000Z" }));
+    const vieja = await db.crearSolicitud(d, base({ esperando_desde: "2026-12-02T09:00:00.000Z", creado: "2026-10-01T00:00:00.000Z", actualizado: "2026-10-01T00:00:00.000Z" }));
     await db.crearSolicitud(d, base({ esperando_desde: "2026-12-02T09:55:00.000Z" }));
     await db.crearSolicitud(d, base({ esperando_desde: "2026-12-02T09:00:00.000Z", avisado_espera: 1 }));
     await db.crearSolicitud(d, base({ esperando_desde: "2026-12-02T09:00:00.000Z", estado: "entregada" }));
