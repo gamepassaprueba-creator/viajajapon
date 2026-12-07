@@ -1,209 +1,292 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { AvionRuta } from "@/components/AvionRuta";
-import { withSocial } from "@/lib/seo";
-import { VUELOS, telegramHref, whatsappHref } from "@/data/vuelos";
-import { VuelosForm } from "./VuelosForm";
-import { DirectoLink } from "./DirectoLink";
+import { Clock, CreditCard, MessageSquare, Plane, ShieldCheck, type LucideIcon } from "lucide-react";
 import { FAQ } from "@/components/mdx";
+import { VUELOS } from "@/data/vuelos";
+import { horarioVigente } from "@/lib/vuelos/horario";
+import { withSocial } from "@/lib/seo";
+import { BotonChat, ChatHost, Ofertas, PrecioDesde } from "./Campana";
 
-// El formulario se apaga solo si el servicio está desactivado (GET /api/vuelos; ver src/data/vuelos.ts).
+// Página de campaña (maqueta Main.dc.html del lienzo de vuelos). Las ofertas y el «desde» salen de los
+// avisos de Iberia (GET /api/vuelos/ofertas); con el servicio apagado los botones del chat se desactivan.
 export const metadata: Metadata = withSocial("/vuelos-a-japon", {
-  title: "Te mejoramos el precio de tu vuelo a Japón",
+  title: "Vuelos directos a Japón más baratos: Madrid–Tokio con Iberia",
   description:
-    "Dinos qué vuelo a Japón quieres y cuánto te sale. En menos de 24 horas te mandamos un código para comprarlo tú en iberia.com más barato o con más maletas.",
+    "Fechas y precios del vuelo directo Madrid–Tokio de Iberia con lo que te cuesta con nosotros. Pulsa «Lo quiero» y en menos de 1 hora tienes el precio final por chat. Compras tú en iberia.com.",
   alternates: { canonical: "/vuelos-a-japon" },
 });
 
+const { inicio, fin } = horarioVigente();
+const HORARIO = `de ${inicio}:00 a ${fin}:00`;
+
+const CONFIANZA: { icono: LucideIcon; t: string; d: string }[] = [
+  { icono: Plane, t: "Vuelo directo Iberia", d: "Madrid – Narita, sin escalas" },
+  { icono: CreditCard, t: "Billete a tu nombre", d: "Lo compras tú en iberia.com" },
+  { icono: Clock, t: "Respuesta en menos de 1 hora", d: `Por chat, ${HORARIO}` },
+  { icono: ShieldCheck, t: "Sin compromiso", d: "No pagas nada hasta aceptar" },
+];
+
 const PASOS = [
-  { t: "Nos cuentas tu vuelo.", d: "Fechas, personas y el precio que has visto. Si tienes una captura, mejor." },
+  { t: "Elige fechas", d: "Pulsa «Lo quiero» en la salida que te guste o pídenos las tuyas." },
+  { t: "Te confirmamos el precio", d: "En el chat, en menos de una hora, con el precio final para todos." },
+  { t: "Recibes tu código y vuelas", d: "Lo usas al comprar en iberia.com y el billete queda a tu nombre." },
+];
+
+const DESTINOS = [
   {
-    t: `Te contestamos en menos de ${VUELOS.respuestaHoras} h.`,
-    d: "Con el precio final, lo que cuesta el código y lo que ahorras de verdad. O diciéndote que esta vez no podemos mejorarlo.",
+    href: "/destinos/que-ver-en-tokio",
+    src: "/images/propias/tokio-torre-noche.jpg",
+    alt: "La Torre de Tokio iluminada en naranja de noche",
+    nombre: "Tokio",
+    texto: "Neón, templos y la mejor comida del mundo",
   },
   {
-    t: "Compras tú en iberia.com.",
-    d: `Tienes ${VUELOS.validezHoras} horas: después el precio puede cambiar o agotarse las plazas.`,
+    href: "/destinos/que-ver-en-kioto",
+    src: "/images/propias/kioto-yasaka-pagoda-noche.jpg",
+    alt: "La pagoda de Yasaka de noche entre casas de madera en Kioto",
+    nombre: "Kioto",
+    texto: "Templos, geishas y calles de madera",
+  },
+  {
+    href: "/destinos/que-ver-en-osaka",
+    src: "/images/osaka-dotonbori-canal-noche.jpg",
+    alt: "El canal de Dotonbori de noche con sus carteles luminosos",
+    nombre: "Osaka",
+    texto: "Dotonbori, takoyaki y vida de noche",
+  },
+  {
+    href: "/destinos/monte-fuji",
+    src: "/images/hero-fuji.jpg",
+    alt: "El monte Fuji con la pagoda Chureito",
+    nombre: "Monte Fuji",
+    texto: "Excursión de un día desde Tokio",
   },
 ];
 
-function preguntas(colaborador: string) {
-  return [
-    {
-      q: "¿Quién me vende el código y a quién le pago?",
-      a: `Nuestro colaborador, ${colaborador}. Te escribe con el precio y el código, y el código se lo pagas a él. El vuelo se lo pagas tú a Iberia en iberia.com. ViajaJapón no te cobra nada: cobramos una comisión del colaborador.`,
-    },
-    {
-      q: "¿Cuánto cuesta el código?",
-      a: "Depende del vuelo. Antes de pagar nada te decimos lo que cuesta el código y lo que ahorras de verdad, ya descontado. Si esta vez no compensa, te lo decimos igual.",
-    },
-    {
-      q: "¿El billete va a mi nombre?",
-      a: "Sí. Lo compras tú en iberia.com con tus datos y tu tarjeta: el billete y la factura son tuyos y lo gestionas en tu cuenta de Iberia como cualquier otro vuelo.",
-    },
-    {
-      q: "¿Qué pasa si Iberia cambia o cancela el vuelo?",
-      a: "Los cambios y las cancelaciones se gestionan con Iberia, según las condiciones de tu tarifa. Cualquier duda sobre el código, con nuestro colaborador.",
-    },
-    {
-      q: "¿Para qué vuelos sirve?",
-      a: "Para vuelos de Iberia comprados en iberia.com. Iberia vuela directo de Madrid a Tokio (Narita). Si sales de otra ciudad o de fuera de España, dínoslo y te decimos si te compensa.",
-    },
-    {
-      q: "¿Pedir precio me compromete a algo?",
-      a: `No. Pedirlo es gratis y sin registro. Solo compras si el precio te convence, y tienes ${VUELOS.validezHoras} horas para hacerlo antes de que pueda cambiar.`,
-    },
-    {
-      q: "¿Qué hacéis con mis datos?",
-      a: "Pasamos tu solicitud a nuestro colaborador para que te conteste. No la guardamos en ningún servidor nuestro. Tienes todos los detalles en la política de privacidad.",
-    },
-  ];
-}
+const { nombre: COLABORADOR, pais: PAIS } = VUELOS.colaborador;
+
+const PREGUNTAS = [
+  {
+    q: "¿Quién vende el código y a quién le pago?",
+    a: `El código de descuento lo vende ${COLABORADOR} (${PAIS}), y es a quien se lo pagas, con las instrucciones que te damos en el chat. El vuelo se lo pagas a Iberia en iberia.com. ViajaJapón recibe una comisión de quien vende el código: a ti no te cuesta más.`,
+  },
+  {
+    q: "¿El billete va a mi nombre?",
+    a: "Sí. Lo compras tú en iberia.com con tus datos y tu tarjeta: el billete y la factura son tuyos y lo gestionas en tu cuenta de Iberia como cualquier otro vuelo.",
+  },
+  {
+    q: "¿El precio de la web es el final?",
+    a: "Es el precio de Iberia que vimos el día que indica cada salida y lo que te costaría con nosotros. Los precios de los vuelos cambian: el precio final te lo confirmamos en el chat antes de que pagues nada.",
+  },
+  {
+    q: "¿Pedir precio me compromete a algo?",
+    a: "No. Pedirlo es gratis y solo pagas si aceptas la oferta.",
+  },
+  {
+    q: "¿Cuánto tardáis en contestar?",
+    a: `Menos de 1 hora, ${HORARIO} (hora de España). Fuera de ese horario, el chat te dice a qué hora te contestamos.`,
+  },
+  {
+    q: "¿Qué hacéis con mis datos?",
+    a: "Solo te pedimos el nombre de pila. Guardamos tu solicitud y la conversación 30 días desde la última actividad para atenderte, y después se borran. No damos tus datos a nadie: quien vende el código solo ve las fechas, las personas y el justificante de pago. Tienes los detalles en la política de privacidad.",
+  },
+  {
+    q: "¿Qué pasa si Iberia cambia o cancela el vuelo?",
+    a: "Los cambios y las cancelaciones se gestionan con Iberia, según las condiciones de tu tarifa.",
+  },
+  {
+    q: "¿Para qué vuelos sirve?",
+    a: "Para el vuelo directo de Iberia de Madrid a Tokio (Narita), comprado en iberia.com. Si quieres otras fechas, pídenoslas en el chat.",
+  },
+];
+
+const KICKER = "text-[13px] font-extrabold tracking-[0.12em] text-primary uppercase";
 
 export default function Page() {
-  const wa = whatsappHref();
-  const tg = telegramHref();
-  const { nombre, pais, nif } = VUELOS.colaborador;
-  const colaborador = nombre
-    ? `${nombre} (${[pais && `empresa de ${pais}`, nif && `NIF ${nif}`].filter(Boolean).join(", ")})`
-    : "pendiente de confirmar";
-
   return (
     <>
-      <header className="relative overflow-hidden border-b-[3px] border-[#0a0a0a] bg-[#0a0a0a] text-white">
+      {/* Accesos de la campaña bajo la cabecera de la web. */}
+      <nav aria-label="Secciones de la página" className="border-b border-border bg-white">
+        <div className="mx-auto flex min-h-[60px] max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 md:px-6">
+          <div className="flex gap-6 text-[15px] font-medium">
+            <a href="#destinos" className="text-fg no-underline hover:text-primary">
+              Destinos
+            </a>
+            <a href="#ofertas" className="text-fg no-underline hover:text-primary">
+              Vuelos
+            </a>
+            <a href="#como" className="text-fg no-underline hover:text-primary">
+              Cómo funciona
+            </a>
+          </div>
+          <BotonChat
+            tipo="hablar"
+            className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-[18px] text-sm font-bold text-white"
+          >
+            <MessageSquare size={18} aria-hidden="true" />
+            Habla con nosotros
+          </BotonChat>
+        </div>
+      </nav>
+
+      <section className="relative flex min-h-[560px] items-end overflow-hidden bg-[#1a1a1a] md:min-h-[620px] md:items-center">
         <Image
           src="/images/hero-fuji.jpg"
-          alt="El monte Fuji nevado detrás de la pagoda Chureito, con cerezos en flor"
+          alt="El monte Fuji nevado detrás de la pagoda roja de Chureito, con cerezos en flor"
           fill
           priority
           sizes="100vw"
           className="object-cover object-[70%_40%] md:object-[center_40%]"
         />
-        {/* Velo para leer el texto: de abajo arriba en móvil, de izquierda a derecha en escritorio. */}
-        <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(10,10,10,0.92)_0%,rgba(10,10,10,0.6)_55%,rgba(10,10,10,0.15)_100%)] md:bg-[linear-gradient(90deg,rgba(10,10,10,0.88)_0%,rgba(10,10,10,0.7)_42%,rgba(10,10,10,0.05)_72%)]" />
-        <RutaVuelo />
-        <div className="relative mx-auto flex min-h-[340px] max-w-[1216px] flex-col justify-end gap-3.5 px-4 pb-6 pt-28 md:min-h-[460px] md:justify-center md:py-12">
-          <div className="flex max-w-[660px] flex-col gap-3.5">
-            <p className="kicker self-start bg-[#e1352e] px-2 py-1 text-white">Servicio · Vuelos a Japón</p>
-            <h1 className="text-balance text-[28px] font-black leading-[1.05] sm:text-5xl md:text-[56px]">
-              Te mejoramos el precio de tu vuelo a Japón
+        <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(10,10,10,0.88)_0%,rgba(10,10,10,0.6)_55%,rgba(10,10,10,0.1)_100%)] md:bg-[linear-gradient(90deg,rgba(10,10,10,0.82)_0%,rgba(10,10,10,0.55)_42%,rgba(10,10,10,0)_75%)]" />
+        <div className="relative mx-auto box-border w-full max-w-[1240px] px-4 pt-24 pb-12 text-white md:px-6 md:py-[72px]">
+          <div className="flex max-w-[600px] flex-col gap-5">
+            <span className="self-start rounded-full bg-[#e1352e] px-3.5 py-[7px] text-[13px] font-extrabold tracking-[0.1em] uppercase">
+              Vuelos directos a Japón
+            </span>
+            <h1 className="m-0 text-[40px] leading-none font-black tracking-[-0.035em] text-balance md:text-[64px]">
+              Japón, sin escalas y más barato
             </h1>
-            <p className="text-sm leading-relaxed text-[#f0f0f0] sm:text-lg">
-              Dinos qué vuelo quieres y cuánto te sale. En menos de {VUELOS.respuestaHoras} horas te mandamos un código para
-              comprarlo tú mismo en iberia.com, más barato o con más maletas.
+            <p className="m-0 text-lg leading-normal text-[#f0f0f0] md:text-xl">
+              Madrid – Tokio con Iberia en 15 horas. Te mejoramos el precio y tú compras el billete a tu nombre en iberia.com.
             </p>
-            <ul className="mt-1 hidden list-none flex-wrap gap-2 p-0 sm:flex">
-              {["Compras tú en iberia.com", "Billete y factura a tu nombre", "Ves tu ahorro neto antes de pagar"].map((c) => (
-                <li key={c} className="border-2 border-white bg-white px-3 py-1.5 text-sm font-bold text-[#0a0a0a]">
-                  {c}
-                </li>
-              ))}
-            </ul>
+            <PrecioDesde />
+            <div className="flex flex-wrap gap-3">
+              <a
+                href="#ofertas"
+                className="inline-flex min-h-[54px] items-center rounded-full bg-[#e1352e] px-[30px] text-[17px] font-extrabold text-white no-underline hover:bg-primary-strong hover:text-white"
+              >
+                Ver fechas y precios
+              </a>
+              <BotonChat
+                tipo="otras"
+                className="inline-flex min-h-[54px] items-center rounded-full border-2 border-white bg-transparent px-[26px] text-[17px] font-bold text-white"
+              >
+                Pídenos otras fechas
+              </BotonChat>
+            </div>
           </div>
         </div>
-        <span className="absolute bottom-1 right-1 rounded bg-black/55 px-1.5 py-0.5 text-[10px] leading-none text-white/90">
-          Foto: bruchez, CC BY-SA 2.0
-        </span>
-      </header>
-
-    <div className="mx-auto max-w-[1216px] px-4 py-12">
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,680px)_1fr]">
-        <VuelosForm />
-
-        <aside className="flex flex-col gap-5">
-          <section className="flex flex-col gap-3.5 border-[3px] border-[#0a0a0a] bg-white p-5">
-            <h2 className="text-[22px] font-black">Cómo funciona</h2>
-            <ol className="m-0 flex list-none flex-col gap-3 p-0">
-              {PASOS.map((p, i) => (
-                <li key={p.t} className="grid grid-cols-[36px_1fr] items-start gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center bg-[#e1352e] font-mono font-bold text-white">{i + 1}</span>
-                  <span className="text-[15px] leading-normal">
-                    <b>{p.t}</b> {p.d}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="grid gap-5 border-[3px] border-[#0a0a0a] bg-[#f5f5f5] p-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <div>
-              <h2 className="text-base font-black">Lo que hacemos</h2>
-              <ul className="mt-2 list-disc pl-[18px] text-sm leading-relaxed">
-                <li>Mejorar el precio de Iberia</li>
-                <li>Conseguir más maletas facturadas cuando se puede</li>
-                <li>Decirte claro si no compensa</li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-base font-black">Lo que no hacemos</h2>
-              <ul className="mt-2 list-disc pl-[18px] text-sm leading-relaxed">
-                <li>No vendemos billetes: el código lo vende nuestro colaborador</li>
-                <li>No somos Iberia ni una agencia de viajes</li>
-                <li>Cambios y cancelaciones: con Iberia, según tu tarifa</li>
-              </ul>
-            </div>
-          </section>
-
-          <section className="border-[3px] border-[#0a0a0a] bg-white p-5">
-            <p className="text-sm leading-relaxed">
-              <b>Así volamos nosotros.</b> Hemos volado a Japón varias veces con nuestro colaborador y todo ha ido perfecto.
-              En uno de esos viajes, además, pudimos facturar más maletas de las que incluía la tarifa.
-            </p>
-          </section>
-        </aside>
-      </div>
-
-      {(wa || tg) && (
-        <section className="mt-10 grid items-center gap-3 border-[3px] border-[#0a0a0a] bg-white p-5 md:grid-cols-[1fr_auto_auto]">
-          <p className="text-[15px] leading-normal">
-            <b>¿Prefieres escribirnos?</b> Se abre el chat con el mensaje ya preparado: solo tienes que rellenar tus fechas.
-          </p>
-          {wa && <DirectoLink href={wa} canal="whatsapp" label="WhatsApp" dark />}
-          {tg && <DirectoLink href={tg} canal="telegram" label="Telegram" />}
-        </section>
-      )}
-
-      <section className="mt-12 max-w-[820px]">
-        <h2 className="text-[28px] font-black leading-tight">Preguntas frecuentes</h2>
-        <FAQ items={preguntas(nombre || "nuestro colaborador")} />
+        <span className="absolute right-4 bottom-2.5 text-[11px] text-white/80">Foto: bruchez, CC BY-SA 2.0</span>
       </section>
 
-      <p className="mt-10 border-t-[3px] border-[#0a0a0a] pt-3.5 text-[13px] leading-relaxed text-fg-muted">
-        <b className="text-fg">Transparencia.</b> El código lo vende nuestro colaborador, {colaborador}, que es quien
-        te escribe con el precio, y ViajaJapón cobra de él una comisión: a ti no te cuesta más. Antes de pagar sabes lo que cuesta el código y lo que ahorras, y el precio
-        del vuelo lo ves en iberia.com. No somos Iberia ni una agencia de viajes: el billete es de Iberia y los cambios y
-        cancelaciones se gestionan con ella.{" "}
-        <Link href="/afiliados-divulgacion" className="underline underline-offset-2 hover:text-primary">
-          Cómo nos financiamos
-        </Link>
-        .
-      </p>
-    </div>
-    </>
-  );
-}
+      <section className="bg-secondary text-white">
+        <ul className="mx-auto m-0 grid max-w-[1240px] list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px] px-4 py-[22px] md:px-6">
+          {CONFIANZA.map(({ icono: Icono, t, d }) => (
+            <li key={t} className="flex items-center gap-3">
+              <Icono size={28} color="#ff6b5f" aria-hidden="true" className="shrink-0" />
+              <span className="flex flex-col">
+                <b className="text-[15px]">{t}</b>
+                <span className="text-[13px] text-[#c9c9c9]">{d}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-/** Ruta discontinua Madrid → Tokio con el avión, sobre la foto del banner. Solo decoración. */
-function RutaVuelo() {
-  return (
-    <>
-      <svg viewBox="0 0 375 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true" className="absolute inset-0 h-full w-full md:hidden">
-        <path className="vuelo-ruta" d="M 30 80 C 120 10, 260 10, 345 60" fill="none" stroke="#fff" strokeWidth="2.5" strokeDasharray="8 8" strokeLinecap="round" />
-        <circle cx="30" cy="80" r="6" fill="#e1352e" stroke="#fff" strokeWidth="2.5" />
-        <circle cx="345" cy="60" r="6" fill="#e1352e" stroke="#fff" strokeWidth="2.5" />
-        <text x="30" y="62" textAnchor="middle" fill="#fff" fontFamily="var(--font-mono), monospace" fontSize="12" fontWeight="700">MAD</text>
-        <text x="345" y="44" textAnchor="middle" fill="#fff" fontFamily="var(--font-mono), monospace" fontSize="12" fontWeight="700">TYO</text>
-        <AvionRuta x={223} y={25} r={20} rumbo={3.5} borde={2.5} />
-      </svg>
-      <svg viewBox="0 0 1440 460" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" className="absolute inset-0 hidden h-full w-full md:block">
-        <path className="vuelo-ruta" d="M 900 370 C 1000 150, 1180 70, 1340 150" fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="10 10" strokeLinecap="round" />
-        <circle cx="900" cy="370" r="8" fill="#e1352e" stroke="#fff" strokeWidth="3" />
-        <circle cx="1340" cy="150" r="8" fill="#e1352e" stroke="#fff" strokeWidth="3" />
-        <text x="900" y="410" textAnchor="middle" fill="#fff" fontFamily="var(--font-mono), monospace" fontSize="18" fontWeight="700">MAD</text>
-        <text x="1340" y="125" textAnchor="middle" fill="#fff" fontFamily="var(--font-mono), monospace" fontSize="18" fontWeight="700">TYO</text>
-        <AvionRuta x={1121} y={137} r={32} rumbo={-20.8} />
-      </svg>
+      <section id="ofertas" className="mx-auto box-border max-w-[1240px] scroll-mt-24 px-4 pt-[72px] pb-6 md:px-6">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-2">
+            <span className={KICKER}>Próximas salidas</span>
+            <h2 className="m-0 text-[32px] leading-[1.05] font-black tracking-[-0.03em] md:text-[40px]">
+              Elige tus fechas y vuela a Tokio
+            </h2>
+          </div>
+          <span className="text-sm text-fg-muted">Precio por persona, ida y vuelta, en turista</span>
+        </div>
+        <Ofertas />
+      </section>
+
+      <section id="como" className="mx-auto box-border max-w-[1240px] scroll-mt-24 px-4 py-16 md:px-6">
+        <h2 className="m-0 mb-7 text-[30px] font-black tracking-[-0.03em] md:text-[34px]">Así de fácil</h2>
+        <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[22px] p-0">
+          {PASOS.map((p, i) => (
+            <li key={p.t} className="flex flex-col gap-2.5 rounded-[18px] bg-surface p-[26px]">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e1352e] text-xl font-black text-white">
+                {i + 1}
+              </span>
+              <b className="text-[19px]">{p.t}</b>
+              <span className="text-[15px] leading-normal text-[#333333]">{p.d}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="destinos" className="scroll-mt-24 bg-surface">
+        <div className="mx-auto box-border max-w-[1240px] px-4 py-16 md:px-6">
+          <div className="mb-[26px] flex flex-col gap-2">
+            <span className={KICKER}>Cuando aterrices</span>
+            <h2 className="m-0 text-[30px] font-black tracking-[-0.03em] md:text-[34px]">Lo que te espera en Japón</h2>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-[18px]">
+            {DESTINOS.map((d) => (
+              <Link
+                key={d.nombre}
+                href={d.href}
+                className="relative block h-[340px] overflow-hidden rounded-[18px] text-white no-underline hover:text-white"
+              >
+                <Image src={d.src} alt={d.alt} fill sizes="(min-width: 1024px) 300px, 100vw" className="object-cover" />
+                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,10,10,0)_45%,rgba(10,10,10,0.8)_100%)]" />
+                <div className="absolute right-5 bottom-[18px] left-5 flex flex-col gap-1">
+                  <span className="text-[26px] font-black">{d.nombre}</span>
+                  <span className="text-sm text-[#eeeeee]">{d.texto}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto box-border grid max-w-[1240px] grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] items-center gap-10 px-4 py-16 md:px-6">
+        <div className="relative h-[300px] overflow-hidden rounded-[18px] md:h-[440px]">
+          <Image
+            src="/images/propias/shinkansen-fuji-desde-ventanilla.jpg"
+            alt="El monte Fuji visto desde la ventanilla del shinkansen, sobre campos de arroz"
+            fill
+            sizes="(min-width: 1024px) 600px, 100vw"
+            className="object-cover"
+          />
+        </div>
+        <div className="flex flex-col gap-3.5">
+          <span className={KICKER}>Somos viajeros, no un buscador</span>
+          <h2 className="m-0 text-[30px] leading-[1.1] font-black tracking-[-0.03em] md:text-[34px]">
+            Recorrimos Japón en diciembre de 2025 y lo contamos todo
+          </h2>
+          <p className="m-0 text-[17px] leading-[1.6] text-[#333333]">
+            Tokio, Kioto, Osaka, Himeji y Yokohama en quince días. Nuestras guías tienen los precios que pagamos y las fotos
+            que hicimos, como esta del Fuji desde el shinkansen.
+          </p>
+          <Link
+            href="/nuestro-viaje-japon"
+            className="inline-flex min-h-12 items-center self-start rounded-full border-2 border-secondary px-[22px] text-[15px] font-extrabold text-fg no-underline hover:text-fg"
+          >
+            Ver nuestro viaje
+          </Link>
+        </div>
+      </section>
+
+      <section className="mx-auto box-border max-w-[1240px] px-4 pb-8 md:px-6">
+        <div className="max-w-[820px]">
+          <h2 className="m-0 text-[30px] font-black tracking-[-0.03em] md:text-[34px]">Preguntas frecuentes</h2>
+          <FAQ items={PREGUNTAS} />
+        </div>
+      </section>
+
+      <footer className="border-t border-border">
+        <p className="mx-auto box-border max-w-[1240px] px-4 pt-7 pb-10 text-[13px] leading-[1.6] text-fg-muted md:px-6">
+          Precios de Iberia vistos el día indicado en cada salida: pueden cambiar y se confirman antes de pagar. El código de
+          descuento lo vende {COLABORADOR} ({PAIS}), que es a quien se lo pagas; ViajaJapón recibe una comisión y a ti no te
+          cuesta más. No somos Iberia ni una agencia de viajes.{" "}
+          <Link href="/afiliados-divulgacion" className="underline underline-offset-2">
+            Cómo nos financiamos
+          </Link>
+          . Fotos: bruchez (CC BY-SA 2.0), Suicasmo (CC BY-SA 4.0), Ray in Manila (CC BY 2.0), Maarten Heerlien (CC BY 2.0),
+          Basile Morin (CC BY-SA 4.0) y ViajaJapón.
+        </p>
+      </footer>
+
+      <ChatHost />
     </>
   );
 }

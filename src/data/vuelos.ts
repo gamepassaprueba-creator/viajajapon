@@ -151,18 +151,18 @@ const FOTO_SHIBUYA = {
 
 /** Foto, etiqueta y crédito por mes (1 = enero) de la fecha de ida. */
 export const VUELOS_FOTOS_TEMPORADA: Record<number, VuelosFotoTemporada> = {
-  1: { etiqueta: "Enero", ...FOTO_FUSHIMI },
-  2: { etiqueta: "Febrero", ...FOTO_FUSHIMI },
-  3: { etiqueta: "Marzo", ...FOTO_SAKURA },
-  4: { etiqueta: "Abril", ...FOTO_SAKURA },
-  5: { etiqueta: "Mayo", ...FOTO_SHIBUYA },
-  6: { etiqueta: "Junio", ...FOTO_SHIBUYA },
-  7: { etiqueta: "Julio", ...FOTO_SHIBUYA },
-  8: { etiqueta: "Agosto", ...FOTO_SHIBUYA },
-  9: { etiqueta: "Septiembre", ...FOTO_SHIBUYA },
-  10: { etiqueta: "Octubre", ...FOTO_SHIBUYA },
-  11: { etiqueta: "Noviembre", ...FOTO_MOMIJI },
-  12: { etiqueta: "Diciembre", ...FOTO_MOMIJI },
+  1: { etiqueta: "Enero · invierno", ...FOTO_FUSHIMI },
+  2: { etiqueta: "Febrero · invierno", ...FOTO_FUSHIMI },
+  3: { etiqueta: "Marzo · sakura", ...FOTO_SAKURA },
+  4: { etiqueta: "Abril · sakura", ...FOTO_SAKURA },
+  5: { etiqueta: "Mayo · primavera", ...FOTO_SHIBUYA },
+  6: { etiqueta: "Junio · lluvias", ...FOTO_SHIBUYA },
+  7: { etiqueta: "Julio · verano", ...FOTO_SHIBUYA },
+  8: { etiqueta: "Agosto · verano", ...FOTO_SHIBUYA },
+  9: { etiqueta: "Septiembre · fin del verano", ...FOTO_SHIBUYA },
+  10: { etiqueta: "Octubre · otoño", ...FOTO_SHIBUYA },
+  11: { etiqueta: "Noviembre · momiji", ...FOTO_MOMIJI },
+  12: { etiqueta: "Diciembre · otoño tardío", ...FOTO_MOMIJI },
 };
 
 /** Dominios a los que puede enlazar un texto para el cliente (los subdominios también valen). */

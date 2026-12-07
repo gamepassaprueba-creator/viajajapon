@@ -68,7 +68,7 @@ describe("ofertasVisibles", () => {
   });
   it("ida el 6 de diciembre → foto del momiji y etiqueta de diciembre", () => {
     const [o] = ofertasVisibles([aviso({ ida: "2026-12-06", vuelta: "2026-12-20" })], HOY);
-    expect(o.temporada).toBe("Diciembre");
+    expect(o.temporada).toBe("Diciembre · otoño tardío");
     expect(o.foto.src).toBe("/images/propias/kioto-kiyomizu-momiji-vistas.jpg");
     expect(o.foto.credito).toBeNull();
     expect(o.foto.alt.length).toBeGreaterThan(10);
