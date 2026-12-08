@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/site";
 import { getArticles } from "@/lib/content";
+import { VUELOS_EN_PAUSA } from "@/data/vuelos";
 
 type CF = MetadataRoute.Sitemap[number]["changeFrequency"];
 
@@ -26,7 +27,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/cambio-yen-euro", cf: "daily", p: 0.8, mod: latest },
     { path: "/blog", cf: "daily", p: 0.7, mod: latest },
     { path: "/logistica", cf: "weekly", p: 0.7, mod: latest },
-    { path: "/vuelos-a-japon", cf: "monthly", p: 0.7, mod: new Date("2026-11-21") },
+    // Con el servicio en pausa la página es un aviso con noindex: fuera del sitemap.
+    ...(VUELOS_EN_PAUSA ? [] : [{ path: "/vuelos-a-japon", cf: "monthly" as CF, p: 0.7, mod: new Date("2026-11-21") }]),
     { path: "/nuestro-viaje-japon", cf: "yearly", p: 0.6, mod: new Date("2026-09-25") },
     { path: "/sobre-nosotros", cf: "yearly", p: 0.3, mod: new Date("2026-09-25") },
     { path: "/contacto", cf: "yearly", p: 0.3, mod: trustUpdated },

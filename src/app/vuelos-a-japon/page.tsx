@@ -3,18 +3,26 @@ import Image from "next/image";
 import Link from "next/link";
 import { AvionRuta } from "@/components/AvionRuta";
 import { withSocial } from "@/lib/seo";
-import { VUELOS, telegramHref, whatsappHref } from "@/data/vuelos";
+import { VUELOS, VUELOS_EN_PAUSA, telegramHref, whatsappHref } from "@/data/vuelos";
 import { VuelosForm } from "./VuelosForm";
 import { DirectoLink } from "./DirectoLink";
 import { FAQ } from "@/components/mdx";
 
 // El formulario se apaga solo si el servicio está desactivado (GET /api/vuelos; ver src/data/vuelos.ts).
-export const metadata: Metadata = withSocial("/vuelos-a-japon", {
-  title: "Te mejoramos el precio de tu vuelo a Japón",
-  description:
-    "Dinos qué vuelo a Japón quieres y cuánto te sale. En menos de 24 horas te mandamos un código para comprarlo tú en iberia.com más barato o con más maletas.",
-  alternates: { canonical: "/vuelos-a-japon" },
-});
+// Con VUELOS_EN_PAUSA la página entera se sustituye por un aviso corto, fuera del índice de Google.
+export const metadata: Metadata = VUELOS_EN_PAUSA
+  ? {
+      title: "Servicio de vuelos cerrado",
+      description: "El servicio para mejorar el precio de los vuelos a Japón está cerrado. Te dejamos nuestra guía de vuelos desde España.",
+      alternates: { canonical: "/vuelos-a-japon" },
+      robots: { index: false, follow: true },
+    }
+  : withSocial("/vuelos-a-japon", {
+      title: "Te mejoramos el precio de tu vuelo a Japón",
+      description:
+        "Dinos qué vuelo a Japón quieres y cuánto te sale. En menos de 24 horas te mandamos un código para comprarlo tú en iberia.com más barato o con más maletas.",
+      alternates: { canonical: "/vuelos-a-japon" },
+    });
 
 const PASOS = [
   { t: "Nos cuentas tu vuelo.", d: "Fechas, personas y el precio que has visto. Si tienes una captura, mejor." },
@@ -62,6 +70,7 @@ function preguntas(colaborador: string) {
 }
 
 export default function Page() {
+  if (VUELOS_EN_PAUSA) return <ServicioCerrado />;
   const wa = whatsappHref();
   const tg = telegramHref();
   const { nombre, pais, nif } = VUELOS.colaborador;
@@ -181,6 +190,52 @@ export default function Page() {
       </p>
     </div>
     </>
+  );
+}
+
+/** Lo que se ve mientras el servicio está en pausa: sin explicar el servicio ni nombrar al colaborador. */
+function ServicioCerrado() {
+  const enlaces = [
+    {
+      href: "/logistica/vuelos-a-japon-desde-espana",
+      t: "Vuelos a Japón desde España",
+      d: "El directo de Iberia, las escalas que compensan, cuánto cuesta y cuándo comprar.",
+    },
+    {
+      href: "/herramientas/calculadora-presupuesto",
+      t: "Calculadora de presupuesto",
+      d: "Cuánto te va a costar el viaje entero, con el vuelo incluido.",
+    },
+  ];
+  return (
+    <div className="mx-auto max-w-[820px] px-4 py-12">
+      <p className="kicker text-primary">Vuelos a Japón</p>
+      <h1 className="mt-2 text-balance text-[32px] font-black leading-tight sm:text-[44px]">Servicio de vuelos cerrado</h1>
+      <p className="mt-4 text-lg leading-relaxed">
+        Hemos cerrado el servicio para mejorar el precio de los vuelos a Japón y ya no aceptamos solicitudes. Lo que sí
+        seguimos haciendo es contarte cómo encontrar un buen vuelo.
+      </p>
+      <ul className="mt-8 grid list-none gap-4 p-0 sm:grid-cols-2">
+        {enlaces.map((e) => (
+          <li key={e.href}>
+            <Link
+              href={e.href}
+              className="flex h-full flex-col gap-1.5 border-[3px] border-[#0a0a0a] bg-white p-5 transition-colors hover:bg-[#f5f5f5]"
+            >
+              <span className="text-lg font-black">{e.t} →</span>
+              <span className="text-[15px] leading-normal text-fg-muted">{e.d}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-8 text-[15px] leading-relaxed text-fg-muted">
+        Si nos escribiste antes del cierre y tienes alguna duda, cuéntanosla en{" "}
+        <Link href="/contacto" className="underline underline-offset-2 hover:text-primary">
+          contacto
+        </Link>
+        .
+      </p>
+    </div>
   );
 }
 
