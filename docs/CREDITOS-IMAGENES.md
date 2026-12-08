@@ -168,6 +168,15 @@ en este proyecto).
 | videojuegos-shibuya-cruce.jpg | Cruce de Shibuya de noche | Syced | CC0 | Shibuya Scramble crossing.jpg |
 | videojuegos-onomichi-hondori.jpg | Calle comercial Onomichi Hondori | Asturio Cantabrio | CC BY-SA 4.0 | Onomichi Hondori 2021-08 ac.jpg |
 | videojuegos-yokohama-isezakicho.jpg | Cruce de Isezakicho (Yokohama) | 663highland | CC BY 2.5 | Yokohama Isezaki-cho01s3200.jpg |
+| anime-suga-escaleras.jpg | Escaleras del santuario Suga, Yotsuya (Your Name) | Hisagi | CC BY-SA 4.0 | Suga Shrine stairs low-angle 20161113-071158.jpg |
+| anime-hida-furukawa-estacion.jpg | Estación de Hida-Furukawa (Your Name) | そらみみ | CC BY-SA 4.0 | Hida-Furukawa Station 20150123.JPG |
+| anime-kamakurakokomae-paso-a-nivel.jpg | Paso a nivel de Kamakura-Kōkōmae (Slam Dunk) | Quercus acuta | CC0 | Kamakura koukou mae Fumikiri - 02.jpg |
+| anime-yoyogi-kaikan.jpg | Yoyogi Kaikan antes del derribo (El tiempo contigo) | Rs1421 | CC BY-SA 3.0 | Yoyogi-Kaikan-Building-01.jpg |
+| anime-museo-ghibli.jpg | Fachada del museo Ghibli, Mitaka | Jakub Hałun | CC BY 4.0 | Ghibli Museum, Mitaka, Tokyo, 20240823 1131 5545.jpg |
+| anime-washinomiya.jpg | Santuario Washinomiya (Lucky Star) | Ocdp | CC BY-SA 3.0 | Washimiyajinja haiden.jpg |
+| anime-toyosato-colegio.jpg | Antiguo colegio de Toyosato (K-On!) | Otraff (Wikipedia en japonés) | CC BY-SA 3.0 | Toyosato Elementary School-20071006.jpg |
+| anime-uji-puente.jpg | Puente de Uji (Hibike! Euphonium) | 京都東 | CC BY-SA 4.0 | Uji-Bridge.jpg |
+| anime-kamado-jinja.jpg | Santuario Kamado, Dazaifu (Demon Slayer) | Miya.m | CC BY-SA 3.0 | Kamado shrine 01.JPG |
 
 ## Capturas oficiales de videojuegos (public/images/juegos/)
 
