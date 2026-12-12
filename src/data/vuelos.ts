@@ -9,6 +9,12 @@
  * Plan completo: marketing/planes/plan-vuelos-boletox-2026-11-16.md
  * (privado, fuera del repositorio).
  */
+/**
+ * Pausa manual del servicio (7-dic-2026): con `true` no se aceptan solicitudes y desaparecen los bloques de
+ * vuelos de las guías, aunque VUELOS_ACTIVO valga 1 en Cloudflare. Para volver a abrirlo, `false`.
+ */
+export const VUELOS_EN_PAUSA = true;
+
 export const VUELOS = {
   /** Plazo de respuesta que se promete al lector, en horas. */
   respuestaHoras: 24,
