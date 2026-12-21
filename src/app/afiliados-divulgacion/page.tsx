@@ -16,18 +16,21 @@ export default function Page() {
       <div className="mt-6 space-y-4 leading-relaxed text-fg-muted">
         <h2 className="text-2xl font-bold text-fg mt-2">Financiación</h2>
         <p>
-          ViajaJapón puede financiarse mediante <strong>enlaces de afiliado</strong> y, en el futuro,
-          mediante <strong>publicidad</strong>. Si compras a través de un enlace de afiliado (seguros
+          ViajaJapón se financia mediante <strong>enlaces de afiliado</strong> y{" "}
+          <strong>publicidad</strong>. Si compras a través de un enlace de afiliado (seguros
           de viaje, eSIM, JR Pass, actividades), podemos recibir una comisión sin coste adicional
           para ti. Esto nunca afecta al precio que pagas ni a las recomendaciones que publicamos:
           solo enlazamos productos que usaríamos nosotros mismos.
         </p>
         <p>
-          Cuando Google AdSense esté habilitado podremos mostrar anuncios gráficos de terceros. El
-          contenido editorial es completamente independiente de los anuncios que puedan aparecer. En
-          ese momento se solicitará consentimiento explícito antes de activar cualquier cookie
-          publicitaria.{" "}
-          <strong>Actualmente no hay anuncios activos en la web.</strong>
+          Mostramos anuncios de <strong>Google AdSense</strong>, siempre con la etiqueta «Publicidad».
+          Los elige Google, no nosotros: que aparezca una marca en un anuncio no significa que la
+          recomendemos, y ningún anunciante influye en lo que escribimos. En Europa te pedimos permiso
+          antes de usar cookies publicitarias; tienes el detalle en la{" "}
+          <a href="/cookies" className="text-primary underline underline-offset-2">
+            política de cookies
+          </a>
+          .
         </p>
 
         <h2 className="text-2xl font-bold text-fg mt-8">Uso de IA (Reglamento europeo de IA, art. 50)</h2>
@@ -37,7 +40,7 @@ export default function Page() {
           (precios, tasas, normas) se contrastan con fuentes oficiales.
         </p>
 
-        <p className="text-xs text-fg-muted mt-8">Última actualización: 15 de julio de 2026.</p>
+        <p className="text-xs text-fg-muted mt-8">Última actualización: 21 de diciembre de 2026.</p>
       </div>
     </article>
   );

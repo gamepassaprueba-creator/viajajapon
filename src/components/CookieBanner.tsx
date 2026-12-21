@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { cuandoDecidaBannerPropio } from "@/lib/google-consent";
 import {
+  ANALYTICS_CONSENT_EVENT,
   COOKIE_PREFERENCES_EVENT,
   readAnalyticsConsent,
   setAnalyticsConsent,
@@ -12,16 +14,21 @@ export function CookieBanner() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    if (!readAnalyticsConsent()) {
-      // Leer localStorage en el efecto de montaje evita acceder a APIs del navegador
-      // durante el prerender de Next.js.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShow(true);
-    }
+    // En Europa pregunta primero el mensaje RGPD de Google; este banner solo sale si ese
+    // mensaje no cubre la analítica (ver google-consent.ts).
+    const cancelar = cuandoDecidaBannerPropio(() => {
+      if (!readAnalyticsConsent()) setShow(true);
+    });
 
     const openPreferences = () => setShow(true);
+    const yaDecidido = () => setShow(false);
     window.addEventListener(COOKIE_PREFERENCES_EVENT, openPreferences);
-    return () => window.removeEventListener(COOKIE_PREFERENCES_EVENT, openPreferences);
+    window.addEventListener(ANALYTICS_CONSENT_EVENT, yaDecidido);
+    return () => {
+      cancelar();
+      window.removeEventListener(COOKIE_PREFERENCES_EVENT, openPreferences);
+      window.removeEventListener(ANALYTICS_CONSENT_EVENT, yaDecidido);
+    };
   }, []);
 
   if (!show) return null;

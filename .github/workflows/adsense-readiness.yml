@@ -65,13 +65,13 @@ jobs:
             exit 1
           }
 
-          grep -Fq 'Actualmente ViajaJapón no muestra anuncios ni carga tecnologías publicitarias.' src/app/privacidad/page.tsx || {
-            echo "❌ Privacy policy no longer reflects the current no-ads state"
+          grep -Fq 'ViajaJapón muestra anuncios de Google AdSense.' src/app/privacidad/page.tsx || {
+            echo "❌ Privacy policy does not disclose AdSense"
             exit 1
           }
 
-          grep -Fq 'Actualmente no hay cookies ni tecnologías publicitarias activas.' src/app/cookies/page.tsx || {
-            echo "❌ Cookie policy no longer reflects the current no-ad-tech state"
+          grep -Fq 'Mostramos anuncios de Google AdSense.' src/app/cookies/page.tsx || {
+            echo "❌ Cookie policy does not disclose AdSense"
             exit 1
           }
 
@@ -99,7 +99,7 @@ jobs:
 
           echo "✅ Search/embed/placeholder checks passed"
 
-      - name: Verify AdSense ownership without premature ads
+      - name: Verify AdSense ownership and ad placement
         shell: bash
         run: |
           set -euo pipefail
@@ -116,14 +116,19 @@ jobs:
             exit 1
           }
 
-          if grep -Rq '<AdSense' src/app; then
-            echo "❌ AdSense ad component is active before site approval"
+          # Políticas de AdSense: sin anuncios en páginas legales, de contacto, de búsqueda ni de error.
+          for page in privacidad cookies aviso-legal contacto politica-editorial afiliados-divulgacion buscar vuelos-a-japon embed not-found.tsx; do
+            if grep -Rq '<Anuncio' "src/app/$page"; then
+              echo "❌ Ad unit found in src/app/$page"
+              exit 1
+            fi
+          done
+
+          # El script de Google solo puede cargarse desde AdSenseLoader (diferido y con la CMP).
+          OTHERS=$(grep -Rl 'pagead2.googlesyndication.com' src | grep -v '^src/components/AdSenseLoader.tsx$' || true)
+          if [ -n "$OTHERS" ]; then
+            echo "❌ AdSense script loaded outside AdSenseLoader: $OTHERS"
             exit 1
           fi
 
-          if grep -Fq 'pagead2.googlesyndication.com' src/app/layout.tsx; then
-            echo "❌ AdSense serving script is active before approval"
-            exit 1
-          fi
-
-          echo "✅ Ownership signals are present and ad serving remains disabled"
+          echo "✅ Ownership signals are present and ads stay out of legal and utility pages"

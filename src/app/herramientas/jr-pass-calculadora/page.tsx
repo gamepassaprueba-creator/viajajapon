@@ -4,6 +4,7 @@ import Link from "next/link";
 import { JrPassCalculator } from "./JrPassCalculator";
 import { JsonLd } from "@/components/JsonLd";
 import { faqLd } from "@/lib/jsonld";
+import { Anuncio } from "@/components/Anuncio";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SITE } from "@/lib/site";
 import { affiliateUrl, isMonetized, type PartnerKey } from "@/lib/affiliates";
@@ -73,6 +74,8 @@ export default function Page() {
           ))}
         </dl>
       </section>
+
+      <Anuncio slot="herramientas" />
 
       <p className="mt-8 text-sm text-fg-muted">
         ¿Buscas el desglose ruta por ruta?{" "}

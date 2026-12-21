@@ -100,8 +100,9 @@ se revisan en el PR, quedan versionados y el build valida que cada `destino=` de
 - `NEXT_PUBLIC_GA4_ID` — por defecto `G-NGK9K8DWYP` (ya fijado en el código).
 - `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` — beacon de Cloudflare Web Analytics. **No activo.** Si lo
   activas, actualiza antes `/privacidad` y `/cookies`.
-- `NEXT_PUBLIC_ADSENSE_CLIENT` — **no activo.** Mostrar anuncios en la UE exige una CMP
-  certificada por Google (TCF) y actualizar las políticas antes.
+- AdSense no usa variables en producción: los IDs de los bloques están en `src/lib/ads.ts` (vaciarlos
+  apaga los anuncios). `NEXT_PUBLIC_ADSENSE_TEST=1` enseña los huecos en local, sin pedir anuncios.
+  La CMP es el mensaje RGPD de AdSense > Privacidad y mensajes.
 
 ---
 

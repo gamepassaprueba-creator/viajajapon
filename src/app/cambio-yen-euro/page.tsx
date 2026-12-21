@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { withSocial } from "@/lib/seo";
 import Link from "next/link";
+import { Anuncio } from "@/components/Anuncio";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE } from "@/lib/site";
 import { ClientConversorYen } from "./ClientConversorYen";
@@ -37,6 +38,8 @@ export default function Page() {
           : estima el coste total en euros con el cambio de hoy.
         </p>
       </div>
+
+      <Anuncio slot="herramientas" />
 
       <section className="mt-12 border-[2px] border-[#0a0a0a] bg-[#f5f5f5] p-6">
         <h2 className="text-xl font-black text-[#0a0a0a]">Pon este conversor en tu web</h2>

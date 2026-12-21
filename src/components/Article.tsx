@@ -7,6 +7,8 @@ import remarkGfm from "remark-gfm";
 import { mdxComponents, slugify } from "@/components/mdx";
 import { ArticleOffers } from "@/components/ArticleOffers";
 import { ArticleNewsletter } from "@/components/ArticleNewsletter";
+import { Anuncio } from "@/components/Anuncio";
+import { conAnuncios } from "@/lib/ads";
 import { getArticle, getArticles, type ArticleMeta } from "@/lib/content";
 import { JsonLd } from "@/components/JsonLd";
 import { articleLd } from "@/lib/jsonld";
@@ -289,10 +291,12 @@ export async function Article({
               reciben sus datos como expresiones en atributos, que la v6 elimina por defecto.
               blockDangerousJS sigue activo. */}
           <MDXRemote
-            source={content}
-            components={mdxComponents}
+            source={conAnuncios(content, slug)}
+            components={{ ...mdxComponents, Anuncio }}
             options={{ mdxOptions: { remarkPlugins: [remarkGfm] }, blockJS: false }}
           />
+
+          <Anuncio slot="guiaFinal" />
 
           <ArticleNewsletter source={`guia-${pillar}`} />
 
