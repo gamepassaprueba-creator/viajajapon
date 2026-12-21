@@ -10,6 +10,7 @@ import { Footer } from "@/components/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { CookieBanner } from "@/components/CookieBanner";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import { AdSenseLoader } from "@/components/AdSenseLoader";
 import { organizationLd, websiteLd } from "@/lib/jsonld";
 
 // M PLUS 1p (OFL): sans japonesa contemporánea (dirección "moderno anime/manga"). 900 para
@@ -72,9 +73,8 @@ export const metadata: Metadata = {
     images: ["/images/hero-fuji.jpg"],
   },
   robots: { index: true, follow: true },
-  // Metaetiqueta de verificación de cuenta Google AdSense.
-  // No carga ningún script ni activa anuncios; es solo para que Google
-  // pueda verificar la propiedad del dominio durante la solicitud de AdSense.
+  // Metaetiqueta de verificación de cuenta Google AdSense. Los anuncios se
+  // configuran en src/lib/ads.ts y se cargan desde AdSenseLoader.
   other: {
     "google-adsense-account": "ca-pub-7277317479691987",
     // Verificacion de propiedad del dominio en Pinterest (etiqueta publica).
@@ -100,6 +100,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="flex min-h-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <JsonLd data={[organizationLd(), websiteLd()]} />
         <GoogleAnalytics />
+        <AdSenseLoader />
         {process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN && (
           <Script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={`{"token": "${process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN}"}`} />
         )}
@@ -109,8 +110,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Navbar />
         <main id="contenido" className="flex-1">{children}</main>
         <Footer />
-        {/* GA4 usa consentimiento propio y no se carga antes de aceptar analítica.
-            La integración publicitaria de AdSense seguirá requiriendo su CMP certificada. */}
+        {/* GA4 no se carga antes de aceptar analítica. En Europa el permiso (anuncios y
+            analítica) lo pide la CMP certificada de Google; ver src/lib/google-consent.ts. */}
         <CookieBanner />
         <MobileTabBar />
       </body>

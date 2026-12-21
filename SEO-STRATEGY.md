@@ -47,7 +47,7 @@ GA4 se instaló y validó el **16 de agosto de 2026**. No existe histórico ante
 - `/buscar`: crawlable + `noindex,follow`; `/embed` bloqueado.
 - enlazado interno editorial para las páginas con demanda demostrada.
 - `viajajapon.es`, `www.viajajapon.es` y `www.viajajapon.com`: redirects permanentes definidos hacia `.com`; CI debe vigilar que sigan funcionando en producción.
-- `ads.txt` y meta de verificación AdSense presentes; el script publicitario no se carga mientras AdSense no apruebe el sitio.
+- AdSense aprobado el 21/12/2026: `ads.txt` y meta de verificación presentes; bloques manuales en guías y herramientas (`src/lib/ads.ts`), sin anuncios automáticos.
 - páginas de confianza: Sobre nosotros, Contacto/correcciones, Política editorial, Privacidad, Cookies, Legal y divulgación de afiliados.
 
 ## 4. Cambios SEO ya ejecutados el 16/08
@@ -85,11 +85,11 @@ El pipeline ya inyecta `AFF_*` en build (desde GitHub secrets, no desde el Worke
 ### AdSense
 Publisher: `pub-7277317479691987`.
 
-Google rechazó `viajajapon.com` el 9/08/2026 con un email genérico. El motivo exacto debe leerse en el panel de AdSense. Antes de solicitar nueva revisión:
-- mantener ads.txt + meta de verificación,
-- no cargar anuncios antes de aprobación,
-- asegurar navegación, autoría, contacto, política editorial y contenido útil,
-- corregir el motivo concreto que muestre el panel.
+**Aprobado el 21/12/2026** (tras el rechazo de agosto y la revisión pedida el 7/12). Decisiones:
+- bloques manuales en guías (hasta 3 intermedios + 1 final) y herramientas; las guías de hoteles y seguro solo llevan el final, porque una reserva deja más que un clic,
+- anuncios automáticos desactivados en el panel: el ancla choca con la barra inferior del móvil,
+- consentimiento en Europa con el mensaje RGPD de Google (CMP certificada),
+- volver a valorar formatos superpuestos o una red mejor cuando haya tráfico para medirlo.
 
 ### Newsletter
 La UI existe pero **MailerLite no está configurado en el Worker** (confirmado en el log del deploy del 25/09/2026). Mientras falte `MAILERLITE_API_KEY` o `MAILERLITE_GROUP_ID`, las secciones de newsletter no se muestran.
@@ -116,7 +116,7 @@ Umbral orientativo para un test de CTR: preferir páginas con **≥30 impresione
 - No cambiar title + H1 + intro + URL a la vez cuando queremos medir CTR.
 - No actualizar `dateModified` sin una revisión material.
 - No afirmar que un enlace monetiza si `isMonetized()` es falso.
-- No activar AdSense hasta aprobación y consentimiento publicitario adecuado.
+- No poner anuncios en páginas legales, de contacto o de búsqueda, ni pegados a cajas de afiliado.
 - No crear páginas finas por cada conversión de yenes (`280 yenes a euros`, etc.); la herramienta general debe resolver esa intención.
 - No sustituir experiencia/fuentes por una respuesta de IA sin verificación.
 

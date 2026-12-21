@@ -72,14 +72,6 @@ jobs:
           fi
           echo "✅ public/ads.txt existe"
 
-          echo "── Verificando que <AdSense no está montado en ningún layout o página ──"
-          if grep -rq '<AdSense' src/app/; then
-            echo "❌ Componente <AdSense> encontrado en src/app/ — no debe estar activo todavía"
-            grep -rn '<AdSense' src/app/
-            exit 1
-          fi
-          echo "✅ Sin instancias activas de <AdSense> en src/app/"
-
           echo "── Verificando ausencia de revalidate ISR nuevo ──"
           # Solo buscamos en archivos modificados respecto a origin/master
           NEW_ISR=$(git diff origin/master...HEAD -- '*.ts' '*.tsx' | grep '^+' | grep -v '^+++' | grep 'export const revalidate' || true)
@@ -90,9 +82,9 @@ jobs:
           fi
           echo "✅ Sin nuevas declaraciones revalidate ISR"
 
-          echo "── Verificando que adsbygoogle no está hardcoded en layout.tsx ──"
+          echo "── Verificando que adsbygoogle solo se carga desde AdSenseLoader ──"
           if grep -q 'pagead2.googlesyndication.com' src/app/layout.tsx; then
-            echo "❌ pagead2.googlesyndication.com encontrado en layout.tsx"
+            echo "❌ pagead2.googlesyndication.com encontrado en layout.tsx (debe ir en AdSenseLoader)"
             exit 1
           fi
           echo "✅ Sin script adsbygoogle en layout.tsx"
@@ -262,15 +254,15 @@ jobs:
           fi
           echo "✅ google-adsense-account meta tag OK"
 
-          # ── Ausencia del script publicitario de AdSense ──────────────────────────
-          echo "Checking absence of AdSense script in main routes..."
+          # ── El script de AdSense se carga diferido desde el cliente, nunca en el HTML ──
+          echo "Checking that the AdSense script does not block the HTML..."
           for ROUTE in "/" "/blog" "/destinos" "/cambio-yen-euro" "/herramientas/jr-pass-calculadora"; do
             curl -sS -o route_body.html "${URL}${ROUTE}"
             if grep -q "pagead2.googlesyndication.com" route_body.html; then
-              echo "❌ pagead2.googlesyndication.com found in ${ROUTE} — AdSense script must not be loaded"
+              echo "❌ pagead2.googlesyndication.com found in ${ROUTE} — it must be loaded by AdSenseLoader, not in the HTML"
               exit 1
             fi
-            echo "✅ ${ROUTE}: no AdSense script"
+            echo "✅ ${ROUTE}: no AdSense script in the HTML"
           done
 
           echo "Cloudflare runtime validation passed."

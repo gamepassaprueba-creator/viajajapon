@@ -60,6 +60,14 @@ export default function Page() {
             solo se carga después de que aceptes la analítica; si la rechazas, no se activa.
           </li>
           <li>
+            <strong>Publicidad (Google AdSense):</strong> Google y sus socios publicitarios pueden usar
+            cookies, identificadores y tu dirección IP para mostrar anuncios, limitar cuántas veces los
+            ves, medir su resultado y evitar el fraude. En el Espacio Económico Europeo, el Reino Unido y
+            Suiza la base legal es tu <strong>consentimiento</strong>, que te pedimos con el mensaje de
+            Google antes de mostrar anuncios; algunos socios se apoyan en su interés legítimo, al que
+            puedes oponerte en «Gestionar opciones» de ese mismo mensaje.
+          </li>
+          <li>
             <strong>Datos técnicos de conexión:</strong> nuestro proveedor de alojamiento procesa la
             dirección IP y datos técnicos de cada petición para servir la web y protegerla frente a
             abusos. Base legal: interés legítimo en la seguridad y el funcionamiento del sitio.
@@ -82,7 +90,8 @@ export default function Page() {
           </li>
           <li>
             <strong>Google Ireland Ltd. / Google LLC</strong> — Google Analytics 4, solo con tu
-            consentimiento.{" "}
+            consentimiento, y Google AdSense, que trata los datos publicitarios como responsable
+            propio.{" "}
             <a
               href="https://policies.google.com/privacy"
               target="_blank"
@@ -136,14 +145,31 @@ export default function Page() {
 
         <h2 className="text-2xl font-bold text-fg mt-8">Publicidad</h2>
         <p>
-          <strong>Actualmente ViajaJapón no muestra anuncios ni carga tecnologías publicitarias.</strong>{" "}
-          El consentimiento para Google Analytics no activa publicidad, almacenamiento publicitario,
-          personalización de anuncios ni medición publicitaria.
+          <strong>ViajaJapón muestra anuncios de Google AdSense.</strong> Proveedores externos, entre ellos
+          Google, usan cookies para mostrar anuncios basados en tus visitas a esta y otras webs. En Europa,
+          si no das tu consentimiento, no se usan cookies para personalizar los anuncios.
         </p>
         <p>
-          Si en el futuro incorporamos publicidad, actualizaremos esta política antes de activarla y
-          solicitaremos el consentimiento que corresponda mediante una plataforma de gestión del
-          consentimiento adecuada.
+          Puedes cambiar de opinión cuando quieras desde <strong>Preferencias de cookies</strong>, en el pie
+          de página. También puedes desactivar los anuncios personalizados en la{" "}
+          <a
+            href="https://myadcenter.google.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-primary"
+          >
+            configuración de anuncios de Google
+          </a>{" "}
+          y leer{" "}
+          <a
+            href="https://policies.google.com/technologies/partner-sites?hl=es"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-primary"
+          >
+            cómo usa Google los datos de las webs que muestran sus anuncios
+          </a>
+          .
         </p>
 
         <h2 className="text-2xl font-bold text-fg mt-8">Conservación de los datos</h2>
@@ -180,7 +206,7 @@ export default function Page() {
           .
         </p>
 
-        <p className="text-xs text-fg-muted mt-8">Última actualización: 21 de noviembre de 2026.</p>
+        <p className="text-xs text-fg-muted mt-8">Última actualización: 21 de diciembre de 2026.</p>
       </div>
     </article>
   );

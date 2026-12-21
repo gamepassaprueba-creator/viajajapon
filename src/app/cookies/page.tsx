@@ -60,6 +60,27 @@ export default function Page() {
                 <td className="px-3 py-2">2 años</td>
                 <td className="px-3 py-2">Sí (analítica)</td>
               </tr>
+              <tr className="border-t border-border">
+                <td className="px-3 py-2"><code>__gads</code>, <code>__gpi</code>, <code>__eoi</code></td>
+                <td className="px-3 py-2">Google (AdSense)</td>
+                <td className="px-3 py-2">Mostrar y medir anuncios, limitar su repetición y detectar fraude.</td>
+                <td className="px-3 py-2">Hasta 13 meses</td>
+                <td className="px-3 py-2">Sí (publicidad)</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-3 py-2"><code>IDE</code>, <code>test_cookie</code> (doubleclick.net)</td>
+                <td className="px-3 py-2">Google (AdSense)</td>
+                <td className="px-3 py-2">Personalizar anuncios y medir su resultado.</td>
+                <td className="px-3 py-2">Hasta 13 meses en Europa y 24 en el resto</td>
+                <td className="px-3 py-2">Sí (publicidad)</td>
+              </tr>
+              <tr className="border-t border-border">
+                <td className="px-3 py-2"><code>FCCDCF</code>, <code>FCNEC</code></td>
+                <td className="px-3 py-2">Google (mensaje de consentimiento)</td>
+                <td className="px-3 py-2">Recordar lo que elegiste en el mensaje de Google.</td>
+                <td className="px-3 py-2">Hasta 13 meses</td>
+                <td className="px-3 py-2">No (técnica)</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -75,8 +96,9 @@ export default function Page() {
 
         <h2 className="text-2xl font-bold text-fg mt-8">Gestión de preferencias</h2>
         <p>
-          Puedes aceptar o rechazar Google Analytics desde el aviso que aparece al visitar la web.
-          También puedes cambiar tu decisión posteriormente mediante el enlace{" "}
+          En el Espacio Económico Europeo, el Reino Unido y Suiza, el aviso que aparece al visitar la web
+          es el mensaje de consentimiento de Google: ahí aceptas o rechazas la publicidad y la analítica.
+          En el resto de países, un aviso propio te pregunta por la analítica. Puedes cambiar tu decisión posteriormente mediante el enlace{" "}
           <strong>Preferencias de cookies</strong> situado en el pie de página; si retiras el
           consentimiento, borramos las cookies <code>_ga</code> de tu navegador. Pasados 12 meses te
           volvemos a preguntar.
@@ -84,10 +106,19 @@ export default function Page() {
 
         <h2 className="text-2xl font-bold text-fg mt-8">Cookies publicitarias</h2>
         <p>
-          <strong>Actualmente no hay cookies ni tecnologías publicitarias activas.</strong> La decisión
-          sobre Google Analytics solo controla medición analítica y no concede consentimiento para
-          publicidad. Si incorporamos publicidad en el futuro, actualizaremos esta política antes de
-          activarla y añadiremos los controles de consentimiento que correspondan.
+          <strong>Mostramos anuncios de Google AdSense.</strong> En Europa, Google y sus socios solo usan
+          cookies para personalizar los anuncios si pulsas <em>Consentir</em>. Si no consientes, pueden
+          aparecer anuncios limitados, sin personalizar. Fuera de Europa puedes desactivar la
+          personalización en la{" "}
+          <a
+            href="https://myadcenter.google.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-primary"
+          >
+            configuración de anuncios de Google
+          </a>
+          .
         </p>
 
         <p>
@@ -96,7 +127,7 @@ export default function Page() {
           funcionamiento de algunas partes de la web.
         </p>
 
-        <p className="text-xs text-fg-muted mt-8">Última actualización: 4 de octubre de 2026.</p>
+        <p className="text-xs text-fg-muted mt-8">Última actualización: 21 de diciembre de 2026.</p>
       </div>
     </article>
   );

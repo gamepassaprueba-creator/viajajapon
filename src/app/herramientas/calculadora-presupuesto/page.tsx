@@ -4,6 +4,7 @@ import { withSocial } from "@/lib/seo";
 import { BudgetCalculator } from "./BudgetCalculator";
 import { JsonLd } from "@/components/JsonLd";
 import { faqLd } from "@/lib/jsonld";
+import { Anuncio } from "@/components/Anuncio";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SITE } from "@/lib/site";
 
@@ -67,6 +68,10 @@ export default function Page() {
           trenes son las tarifas oficiales del shinkansen con asiento reservado.
         </p>
       </section>
+
+      <div className="max-w-3xl">
+        <Anuncio slot="herramientas" />
+      </div>
 
       <section className="mt-10 max-w-3xl">
         <h2 className="text-2xl font-bold">Preguntas frecuentes</h2>
