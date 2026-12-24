@@ -9,7 +9,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = withSocial("/herramientas/calculadora-presupuesto", {
-  title: { absolute: "Calculadora de presupuesto para Japón 2026 (en euros)" },
+  title: { absolute: "Calculadora de presupuesto para Japón 2027 (en euros)" },
   description:
     "Calcula cuánto cuesta tu viaje a Japón según días, personas, estilo, temporada y ruta: total por persona con desglose de alojamiento, comida, shinkansen y vuelo.",
   alternates: { canonical: "/herramientas/calculadora-presupuesto" },
@@ -48,7 +48,7 @@ export default function Page() {
         <p className="kicker text-primary">Herramienta · Presupuesto</p>
         <h1 className="text-balance text-4xl font-black leading-[1.05] sm:text-5xl">¿Cuánto me cuesta Japón? Calcúlalo en 30 segundos</h1>
         <p className="text-lg leading-relaxed text-fg-muted">
-          Elige días, personas, estilo, temporada y ruta. Te damos el total por persona con el desglose y los precios de 2026,
+          Elige días, personas, estilo, temporada y ruta. Te damos el total por persona con el desglose para 2027,
           en euros y en yenes.
         </p>
       </header>

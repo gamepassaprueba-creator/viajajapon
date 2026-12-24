@@ -10,15 +10,15 @@ import { SITE } from "@/lib/site";
 import { affiliateUrl, isMonetized, type PartnerKey } from "@/lib/affiliates";
 
 export const metadata: Metadata = withSocial("/herramientas/jr-pass-calculadora", {
-  title: "Calculadora JR Pass 2026: ¿te compensa? (en euros)",
+  title: "Calculadora JR Pass 2027: ¿te compensa? (en euros)",
   description:
-    "Calcula en 30 segundos si el JR Pass te sale a cuenta según TU ruta, en euros y con precios 2026. Compara billetes sueltos, pase nacional y pases regionales.",
+    "Calcula en 30 segundos si el JR Pass te sale a cuenta según TU ruta, en euros y con precios actualizados. Compara billetes sueltos, pase nacional y pases regionales.",
   alternates: { canonical: "/herramientas/jr-pass-calculadora" },
 });
 
 const FAQS = [
   {
-    q: "¿Cuánto cuesta el JR Pass en 2026?",
+    q: "¿Cuánto cuesta el JR Pass en 2027?",
     a: "La compra online oficial mantiene ¥50.000 (7 días), ¥80.000 (14 días) y ¥100.000 (21 días). Desde el 1 de octubre de 2026, los Exchange Orders comprados en agencias extranjeras pasan a ¥53.000/84.000/105.000; JR Group mantiene temporalmente sin cambios el precio online oficial.",
   },
   {
@@ -52,13 +52,13 @@ export default function Page() {
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-12">
-      <Breadcrumbs items={[{ name: "Inicio", href: "/" }, { name: "Herramientas", href: "/herramientas" }, { name: "Calculadora JR Pass 2026", href: "/herramientas/jr-pass-calculadora" }]} />
+      <Breadcrumbs items={[{ name: "Inicio", href: "/" }, { name: "Herramientas", href: "/herramientas" }, { name: "Calculadora JR Pass 2027", href: "/herramientas/jr-pass-calculadora" }]} />
       <p className="kicker mt-4 text-primary">Herramienta · Transporte</p>
-      <h1 className="mt-2 text-4xl font-bold sm:text-5xl">¿Merece la pena el JR Pass en 2026?</h1>
+      <h1 className="mt-2 text-4xl font-bold sm:text-5xl">¿Merece la pena el JR Pass en 2027?</h1>
       <p className="mt-4 text-lg leading-relaxed text-fg-muted">
         Marca tu ruta y la calculadora suma los billetes sueltos reales, los compara con el pase nacional
         y los pases regionales, y te dice en una frase cuánto ahorras con cada opción — todo en euros y con
-        precios de 2026.
+        precios actualizados.
       </p>
 
       <JrPassCalculator aff={aff} />
@@ -80,7 +80,7 @@ export default function Page() {
       <p className="mt-8 text-sm text-fg-muted">
         ¿Buscas el desglose ruta por ruta?{" "}
         <Link href="/logistica/jr-pass-2026" className="text-primary underline underline-offset-2">
-          Lee la guía del JR Pass 2026
+          Lee la guía del JR Pass 2027
         </Link>
         .
       </p>
@@ -91,7 +91,7 @@ export default function Page() {
           {
             "@context": "https://schema.org",
             "@type": "WebApplication",
-            name: "Calculadora JR Pass 2026",
+            name: "Calculadora JR Pass 2027",
             applicationCategory: "TravelApplication",
             operatingSystem: "Web",
             inLanguage: "es-ES",

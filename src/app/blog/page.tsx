@@ -11,7 +11,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 export const metadata: Metadata = withSocial("/blog", {
   title: "Blog: guías y noticias para viajar a Japón",
   description:
-    "Todas las guías de ViajaJapón: destinos, gastronomía, cultura, itinerarios y consejos prácticos para viajar a Japón en 2026. Filtra por categoría.",
+    "Todas las guías de ViajaJapón: destinos, gastronomía, cultura, itinerarios y consejos prácticos para viajar a Japón en 2027. Filtra por categoría.",
   alternates: { canonical: "/blog" },
 });
 

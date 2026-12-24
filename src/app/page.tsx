@@ -10,8 +10,8 @@ import { HomeYenBullet } from "./HomeYenComponents";
 import { getAllArticles } from "@/lib/content";
 
 export const metadata: Metadata = withSocial("/", {
-  title: { absolute: "Viajar a Japón en 2026: guía, JR Pass y presupuesto · ViajaJapón" },
-  description: "Planifica tu viaje a Japón en 2026: calculadora del JR Pass, presupuesto en euros, reservas, transporte y gastronomía. Datos actualizados y experiencia real.",
+  title: { absolute: "Viajar a Japón en 2027: guía, JR Pass y presupuesto · ViajaJapón" },
+  description: "Planifica tu viaje a Japón en 2027: calculadora del JR Pass, presupuesto en euros, reservas, transporte y gastronomía. Datos actualizados y experiencia real.",
   alternates: { canonical: "/" },
 });
 
@@ -69,7 +69,7 @@ export default async function Home() {
       <section className="border-b-[3px] border-[#0a0a0a] bg-white">
         <div className="mx-auto grid max-w-7xl lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-5 px-4 py-10 sm:py-14 lg:pr-10">
-            <p className="kicker text-primary">Guía práctica · revisada en octubre de 2026</p>
+            <p className="kicker text-primary">Guía práctica · actualizada para 2027</p>
             <h1 className="text-balance text-4xl font-black leading-[1.02] tracking-tight text-[#0a0a0a] sm:text-5xl lg:text-[64px]">
               Planifica Japón <span className="text-[#d32f2f]">por libre</span>, con números reales.
             </h1>
