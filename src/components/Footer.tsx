@@ -84,7 +84,7 @@ export function Footer() {
         <div className="border-t-2 border-white/10 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-mono text-[9px] text-white/30">
-              © 2026 ViajaJapón.com · Algunos enlaces pueden ser de afiliado.
+              © 2026-2027 ViajaJapón.com · Algunos enlaces pueden ser de afiliado.
             </p>
             <div className="flex flex-wrap gap-3">
               <a href={SITE.social.pinterest} target="_blank" rel="noopener noreferrer me" className="font-mono text-[9px] text-white/30 hover:text-white">Pinterest</a>

@@ -167,7 +167,7 @@ jobs:
           check_url "/destinos/donde-dormir-en-tokio" "Dónde dormir en Tokio" "" ""
           check_url "/destinos/donde-dormir-en-kioto" "Dónde dormir en Kioto" "" ""
           check_url "/destinos/que-ver-en-osaka" "Qué ver en Osaka" "" ""
-          check_url "/herramientas/jr-pass-calculadora" "¿Merece la pena el JR Pass en 2026?" "" ""
+          check_url "/herramientas/jr-pass-calculadora" "¿Merece la pena el JR Pass en 2027?" "" ""
           check_url "/cambio-yen-euro" "Cambio de referencia" "Valor estimado de referencia" ""
           grep -Fq "1€ = ¥" temp_body.html || { echo "❌ Missing '1€ = ¥'"; exit 1; }
           

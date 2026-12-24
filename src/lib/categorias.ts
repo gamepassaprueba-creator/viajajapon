@@ -16,7 +16,7 @@ export const CATEGORIAS: Categoria[] = [
   { pillar: "cultura", label: "Cultura", basePath: "/cultura", badge: "bg-purple-100 text-purple-800", desc: "Tradiciones, onsen, etiqueta y ocio", icon: "ri-temple-line" },
   { pillar: "itinerarios", label: "Itinerarios", basePath: "/itinerarios", badge: "bg-rose-100 text-rose-800", desc: "Rutas día a día según tus días", icon: "ri-route-line" },
   { pillar: "logistica", label: "Consejos", basePath: "/logistica", badge: "bg-amber-100 text-amber-800", desc: "JR Pass, dinero, visado y logística", icon: "ri-lightbulb-line" },
-  { pillar: "blog", label: "Noticias", basePath: "/blog", badge: "bg-gray-200 text-gray-700", desc: "Actualidad y novedades de 2026", icon: "ri-newspaper-line" },
+  { pillar: "blog", label: "Noticias", basePath: "/blog", badge: "bg-gray-200 text-gray-700", desc: "Actualidad y novedades de Japón", icon: "ri-newspaper-line" },
 ];
 
 const BY_PILLAR: Record<string, Categoria> = Object.fromEntries(CATEGORIAS.map((c) => [c.pillar, c]));

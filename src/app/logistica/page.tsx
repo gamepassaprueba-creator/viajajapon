@@ -19,7 +19,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 export const metadata: Metadata = withSocial("/logistica", {
   title: "Viajes prácticos: logística para tu viaje a Japón",
   description:
-    "Transporte, JR Pass, eSIM, seguros, reservas y trámites: todo lo práctico y actualizado para planificar tu viaje a Japón en 2026.",
+    "Transporte, JR Pass, eSIM, seguros, reservas y trámites: todo lo práctico y actualizado para planificar tu viaje a Japón en 2027.",
   alternates: { canonical: "/logistica" },
   ...(pillarHasContent("logistica") ? {} : { robots: { index: false, follow: true } }),
 });
@@ -114,7 +114,7 @@ export default function Page() {
               <p className="mt-6 max-w-xl text-pretty text-lg leading-relaxed text-fg-muted">
                 Esta es la parte que cambia cada año y que casi nadie actualiza: visados, JR Pass,
                 reservas, eSIM, seguros y formas de pago. Aquí lo tienes ordenado por temas, con
-                guías revisadas para 2026 y enlaces a las herramientas, para que resuelvas cada duda
+                guías revisadas para 2027 y enlaces a las herramientas, para que resuelvas cada duda
                 en minutos y vuelvas a lo importante: disfrutar del viaje.
               </p>
             </div>

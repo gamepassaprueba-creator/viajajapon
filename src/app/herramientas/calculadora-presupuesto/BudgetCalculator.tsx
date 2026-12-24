@@ -210,7 +210,7 @@ export function BudgetCalculator() {
             <VuelosLineaCalculadora vueloEur={eur(r.lines.find((l) => l.key === "vuelo")!.eur)} />
           )}
           <p className="text-xs text-fg-muted">
-            Estimación con precios de 2026 a ¥185/€. El alojamiento es lo que más cambia con la fecha: compruébalo para tus días.
+            Estimación para 2027 a ¥185/€. El alojamiento es lo que más cambia con la fecha: compruébalo para tus días.
           </p>
         </div>
 
