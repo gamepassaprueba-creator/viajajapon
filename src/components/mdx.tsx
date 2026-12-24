@@ -97,7 +97,7 @@ export function AuthorNote({ children }: { children: React.ReactNode }) {
   return (
     <aside className="my-8 flex gap-4 border-[3px] border-[#0a0a0a] bg-[#fff5f4] p-4 shadow-[4px_4px_0_#e1352e] sm:p-5">
       <Image
-        src="/avatares/sergio.webp"
+        src="/avatares/sergio-osaka.webp"
         alt=""
         width={48}
         height={48}

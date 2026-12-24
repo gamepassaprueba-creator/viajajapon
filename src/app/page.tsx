@@ -8,6 +8,7 @@ import { NewsletterForm, NewsletterGate } from "@/components/NewsletterForm";
 import { SITE } from "@/lib/site";
 import { HomeYenBullet } from "./HomeYenComponents";
 import { getAllArticles } from "@/lib/content";
+import { BandaReportaje } from "@/components/BandaReportaje";
 
 export const metadata: Metadata = withSocial("/", {
   title: { absolute: "Viajar a Japón en 2027: guía, JR Pass y presupuesto · ViajaJapón" },
@@ -126,11 +127,11 @@ export default async function Home() {
       <section className="bg-[#0a0a0a] text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-7 gap-y-4 px-4 py-6">
           <div className="flex">
-            <Image src="/avatares/sergio.webp" alt={SITE.author.name} width={52} height={52} className="size-13 rounded-full border-[2px] border-white object-cover" />
+            <Image src={SITE.author.avatar} alt={SITE.author.name} width={52} height={52} className="size-13 rounded-full border-[2px] border-white object-cover" />
             <Image src="/avatares/madre-foto.webp" alt="Su madre, compañera de viaje" width={52} height={52} className="-ml-3.5 size-13 rounded-full border-[2px] border-white object-cover" />
           </div>
           <p className="min-w-0 flex-[1_1_420px] text-[15px] leading-relaxed text-white/90">
-            <strong className="text-white">{SITE.author.name}</strong> y su madre recorrieron Japón en diciembre de 2025.
+            <Link href={SITE.author.href} className="font-bold text-white underline underline-offset-4">{SITE.author.name}</Link> y su madre recorrieron Japón en diciembre de 2025.
             Aquí cuentan lo que funcionó, lo que pagaron y lo que harían distinto; las cifras se contrastan con fuentes oficiales.
           </p>
           <Link href="/sobre-nosotros" className="kicker border-b-[2px] border-[#e1352e] pb-0.5 text-white">
@@ -138,6 +139,9 @@ export default async function Home() {
           </Link>
         </div>
       </section>
+
+      {/* ══════════ ENTREVISTA DESTACADA (hasta el 21-feb-2027) ══════════ */}
+      <BandaReportaje />
 
       {/* ══════════ LO MÁS LEÍDO ══════════ */}
       <section className="mx-auto max-w-7xl px-4 pb-6 pt-12 sm:pt-14">

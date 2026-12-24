@@ -80,7 +80,8 @@ export async function articleMetadata(
   const title = override?.title || meta.seoTitle || meta.title;
   const description = override?.description || meta.description;
   // Imagen social: el hero del artículo si lo tiene, si no la portada por defecto.
-  const ogImage = meta.hero ?? "/images/hero-fuji.jpg";
+  // En los reportajes manda opengraph-image.tsx (tarjeta de texto): sus fotos están cedidas solo para la página.
+  const ogImage = meta.formato === "reportaje" ? null : meta.hero ?? "/images/hero-fuji.jpg";
   return {
     title: { absolute: title },
     description,
@@ -92,7 +93,7 @@ export async function articleMetadata(
       url,
       title,
       description,
-      images: [{ url: ogImage, alt: meta.heroAlt ?? meta.title }],
+      ...(ogImage ? { images: [{ url: ogImage, alt: meta.heroAlt ?? meta.title }] } : {}),
       publishedTime: meta.datePublished,
       modifiedTime: meta.dateModified,
     },
@@ -100,7 +101,7 @@ export async function articleMetadata(
       card: "summary_large_image",
       title,
       description,
-      images: [ogImage],
+      ...(ogImage ? { images: [ogImage] } : {}),
     },
     // Autor invitado: sustituye la autoría por defecto del layout (meta author/creator).
     ...(meta.autorInvitado
@@ -203,7 +204,7 @@ export async function Article({
           ) : (
           <span className="flex items-center gap-2.5">
             <Image
-              src="/avatares/sergio.webp"
+              src={SITE.author.avatar}
               alt={SITE.author.name}
               width={40}
               height={40}
@@ -211,7 +212,7 @@ export async function Article({
             />
             <span>
               Por{" "}
-              <Link href="/sobre-nosotros" className="font-bold text-[#0a0a0a] underline underline-offset-2">
+              <Link href={SITE.author.href} className="font-bold text-[#0a0a0a] underline underline-offset-2">
                 {SITE.author.name}
               </Link>{" "}
               · {AUTHOR_TRIP}
@@ -325,11 +326,13 @@ export async function Article({
           ) : (
           <aside className="mt-12 flex flex-wrap items-center gap-4 border-[3px] border-[#0a0a0a] bg-[#f5f5f5] p-5" aria-label="Sobre el autor">
             <div className="flex shrink-0">
-              <Image src="/avatares/sergio.webp" alt={SITE.author.name} width={64} height={64} className="size-16 rounded-full border-[2px] border-[#0a0a0a] object-cover" />
+              <Image src={SITE.author.avatar} alt={SITE.author.name} width={64} height={64} className="size-16 rounded-full border-[2px] border-[#0a0a0a] object-cover" />
               <Image src="/avatares/madre-foto.webp" alt="Su madre, compañera de viaje" width={64} height={64} className="-ml-4 size-16 rounded-full border-[2px] border-[#0a0a0a] object-cover" />
             </div>
             <div className="min-w-0 flex-[1_1_320px] text-sm leading-relaxed text-fg-muted">
-              <p className="text-base font-black text-[#0a0a0a]">{SITE.author.name}</p>
+              <p className="text-base font-black text-[#0a0a0a]">
+                <Link href={SITE.author.href} className="underline underline-offset-2">{SITE.author.name}</Link>
+              </p>
               <p className="mt-1">
                 Vive en Madrid y recorrió Japón con su madre en diciembre de 2025: Tokio, Kioto, Osaka, Nara y más.
                 Cuando contamos algo vivido lo señalamos como experiencia propia, y las fotos con la marca viajajapon.com son de ese

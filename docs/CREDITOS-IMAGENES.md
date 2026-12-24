@@ -291,6 +291,7 @@ fotos de particulares identificables sin su permiso (p. ej. la boda sintoísta d
 | tokio-skytree-desde-abajo.jpg, tokio-vista-desde-skytree.jpg | El Skytree desde su base y Tokio desde el mirador (2-dic-2025) | Sumida, Tokio |
 | tokio-ichiran-maquina-pedidos.jpg | Máquina de pedidos de Ichiran con el menú a ¥1.790 (2-dic-2025) | Tokio |
 | kioto-ryokan-kagihei-yukata-madre.jpg | La madre del autor con yukata en la habitación del Kagihei | Kioto |
+| sergio-dotonbori.jpg | Retrato de Sergio (también recortado en public/avatares/sergio-osaka.webp); caras de desconocidos difuminadas | Dotonbori, Osaka |
 | osaka-castillo-noche-madre-autor.jpg | El autor y su madre ante el castillo iluminado (8-dic-2025) | Osaka |
 | dotonbori-takoyaki-selfie.jpg | Selfi del autor y su madre con takoyaki (9-dic-2025) | Dotonbori, Osaka |
 | apple-watch-23268-pasos.jpg | Reloj con 23.268 pasos y 15,08 km (2-dic-2025) | Tokio |
@@ -317,3 +318,29 @@ tramo de 10-20 s, sin sonido ni metadatos, marca de agua con el logo y menos de 
 | kioto-nishiki-puesto.mp4 | Puesto de brochetas a la brasa (5-dic-2025), 10 s | Mercado Nishiki, Kioto |
 | kioto-ryokan-kagihei-habitacion.mp4 | Habitación del ryokan Kagihei (5-dic-2025), 16 s | Kioto |
 | kioto-ramen-de-fuego.mp4 | Ramen de fuego con el autor y su madre en la barra (7-dic-2025), 10 s; sin caras de desconocidos | Kioto |
+
+## Reportaje Winter Garden (Park Hotel Tokyo)
+
+Fotos de **Hironori Tomino**, cedidas por el Park Hotel Tokyo en diciembre de 2026 **solo para el reportaje**
+`/cultura/yoshitaka-amano-tokio-winter-garden`. Están en `public/images/winter-garden/` (reducidas a 2000 px, sin recortes ni
+marca de agua). Llevan siempre el crédito «Foto: Hironori Tomino». Preguntar al hotel antes de usarlas en otra página, en redes
+o en material promocional. Los textos alternativos y las medidas están en `src/data/winter-garden.ts`.
+
+| Archivo |
+| --- |
+| amano-autumn-kakejiku.jpg |
+| amano-blue-kimono-te.jpg |
+| amano-blue-pared-atrio.jpg |
+| amano-daydream-jarron-cilindrico.jpg |
+| amano-daydream-jarron.jpg |
+| amano-winter-kakejiku.jpg |
+| atrio-atardecer-torre-tokio.jpg |
+| atrio-proyeccion-winter-garden.jpg |
+| atrio-recepcion-proyeccion.jpg |
+| kaneko-spiral-serpent.jpg |
+| miyanaga-figuras-vidrio.jpg |
+| mori-esculturas-onice.jpg |
+| namonaki-pasillo.jpg |
+| tanada-almanac-torso-february.jpg |
+| yamaguchi-aeropuerto-narita.jpg |
+| yamamoto-fotografias.jpg |

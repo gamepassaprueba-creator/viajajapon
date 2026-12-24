@@ -30,7 +30,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // Con el servicio en pausa la página es un aviso con noindex: fuera del sitemap.
     ...(VUELOS_EN_PAUSA ? [] : [{ path: "/vuelos-a-japon", cf: "monthly" as CF, p: 0.7, mod: new Date("2026-11-21") }]),
     { path: "/nuestro-viaje-japon", cf: "yearly", p: 0.6, mod: new Date("2026-09-25") },
-    { path: "/sobre-nosotros", cf: "yearly", p: 0.3, mod: new Date("2026-09-25") },
+    { path: "/sergio", cf: "yearly", p: 0.4, mod: new Date("2026-12-24") },
+    { path: "/sobre-nosotros", cf: "yearly", p: 0.3, mod: new Date("2026-12-24") },
     { path: "/contacto", cf: "yearly", p: 0.3, mod: trustUpdated },
     { path: "/politica-editorial", cf: "yearly", p: 0.3, mod: trustUpdated },
     { path: "/prensa", cf: "yearly", p: 0.3, mod: new Date("2026-10-26") },
