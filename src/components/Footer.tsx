@@ -43,6 +43,7 @@ const COLS = [
   {
     title: "ViajaJapón",
     links: [
+      { label: "Quién es Sergio", href: "/sergio" },
       { label: "Sobre nosotros", href: "/sobre-nosotros" },
       { label: "Nuestro viaje a Japón", href: "/nuestro-viaje-japon" },
       { label: "Contacto y correcciones", href: "/contacto" },

@@ -1,0 +1,178 @@
+.rep{--tinta:#100f0e;--azul:#2b3189;--crema:#ecdcbc;--gris:#bdb6aa;color:#0a0a0a;background:#fff}
+.rep *{box-sizing:border-box}
+.rep img{display:block;width:100%}
+:where(.rep) :where(h1,h2,h3,p,figure,dl,dd,blockquote,ul){margin:0;padding:0}
+:where(.rep) ul{list-style:none}
+.rep-mono{font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:700}
+.rep-caja{max-width:1240px;margin:0 auto;padding:0 24px}
+.rep-credito{font-size:13px;line-height:1.5;color:#555}
+.rep-oscuro .rep-credito,.rep-sangre .rep-credito{color:var(--gris)}
+
+/* Reportaje especial. Diseño: página «Winter Garden» del lienzo de Claude Design (escritorio y móvil). */
+/* portada */
+.rep-hero{position:relative;background:var(--tinta);color:#fff;overflow:hidden}
+.rep-hero-foto{position:absolute;inset:0 0 0 18%}
+.rep-hero-foto img{width:100%;height:100%;object-fit:cover;object-position:70% 100%}
+.rep-hero-foto::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#100f0e 0%,rgba(16,15,14,.86) 22%,rgba(16,15,14,0) 48%)}
+.rep-hero-foto img{height:100%}
+.rep-hero-in{position:relative;min-height:760px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding-top:28px;padding-bottom:44px}
+.rep-migas{font-size:14px;color:#d9d3c8;display:flex;flex-wrap:wrap;gap:8px}
+.rep-migas a{color:inherit}
+.rep-titular{max-width:600px;display:flex;flex-direction:column;gap:22px}
+.rep-titular .rep-mono{color:var(--crema)}
+.rep-titular h1{font-size:70px;line-height:1;font-weight:900;letter-spacing:-.03em;text-wrap:balance}
+.rep-dek{font-size:20px;line-height:1.55;color:#eee9df;max-width:520px;text-wrap:pretty}
+.rep-firma{font-size:14px;line-height:1.6;color:#d9d3c8}
+.rep-firma a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.rep-hero .rep-cartela{position:absolute;right:24px;bottom:22px;width:350px}
+
+/* cartela de sala: la misma tarjeta negra que acompaña a cada obra en el hotel */
+.rep-cartela{background:#1d1c1b;color:#f4efe6;padding:14px 18px 13px;width:290px;font-size:13px;line-height:1.5}
+.rep-cartela b{display:block;font-size:16px;font-weight:700;line-height:1.35}
+.rep-cartela span{display:block;color:var(--gris)}
+.rep-cartela .rep-autor{color:#f4efe6;font-weight:700;border-top:1px solid #56524c;margin-top:9px;padding-top:8px}
+
+/* ficha */
+.rep-ficha{border-bottom:3px solid #0a0a0a}
+.rep-ficha dl{display:grid;grid-template-columns:1.25fr 1fr 1.1fr 1.25fr}
+.rep-ficha dl>div{padding:22px 24px;border-left:3px solid #0a0a0a}
+.rep-ficha dl>div:first-child{border-left:0;padding-left:0}
+.rep-ficha dt{color:#555}
+.rep-ficha dd{font-size:21px;font-weight:900;line-height:1.25;margin-top:5px}
+.rep-ficha small{display:block;font-size:14px;font-weight:400;color:#555;margin-top:3px}
+
+/* texto */
+.rep-prosa{font-size:18px;line-height:1.75;color:#262626;display:flex;flex-direction:column;gap:20px;max-width:660px;text-wrap:pretty}
+.rep-prosa a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.rep-intro{padding-top:72px;padding-bottom:80px}
+.rep-intro .rep-prosa{margin:0 auto}
+.rep-intro .rep-prosa p:first-child{font-size:24px;line-height:1.5;color:#0a0a0a;font-weight:500}
+.rep-dialogo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:start}
+.rep-pregunta{display:flex;flex-direction:column;gap:12px;margin-bottom:30px;max-width:700px}
+.rep-pregunta .rep-mono{color:var(--azul)}
+.rep-pregunta h2{font-size:36px;line-height:1.18;font-weight:900;letter-spacing:-.02em;text-wrap:balance}
+.rep-responde{margin-bottom:14px;color:#555}
+.rep-seccion{padding-top:88px;padding-bottom:96px}
+.rep-pegada{position:sticky;top:110px}
+.rep-shitsurai .rep-credito{margin-top:10px}
+.rep-shitsurai{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:start;border:3px solid #0a0a0a;padding:26px 28px;margin-top:44px;max-width:700px}
+.rep-shitsurai .font-jp{writing-mode:vertical-rl;font-size:58px;line-height:1;font-weight:700;color:var(--azul)}
+.rep-shitsurai h3{font-size:21px;font-weight:900;margin-bottom:8px}
+.rep-shitsurai p:not(.rep-credito){font-size:16px;line-height:1.7;color:#262626}
+
+/* imagen a sangre con la frase del hotel */
+.rep-sangre img{height:auto;aspect-ratio:16/9;object-fit:cover}
+.rep-sangre{background:var(--tinta);color:#fff}
+.rep-frase{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:48px;align-items:end;padding-top:44px;padding-bottom:64px}
+.rep-frase blockquote{font-size:38px;line-height:1.28;font-weight:500;letter-spacing:-.015em;max-width:820px;text-wrap:balance}
+.rep-frase .rep-credito{max-width:270px}
+
+/* sala de Amano */
+.rep-oscuro{background:var(--tinta);color:#fff}
+.rep-oscuro .rep-pregunta .rep-mono,.rep-oscuro .rep-responde{color:var(--crema)}
+.rep-oscuro .rep-prosa{color:#e9e4da}
+.rep-oscuro a{color:#fff}
+.rep-qa{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:start}
+.rep-sala-cab{margin-top:88px;margin-bottom:32px;display:flex;flex-direction:column;gap:14px;max-width:700px}
+.rep-sala-cab h3{text-wrap:balance;font-size:30px;font-weight:900;letter-spacing:-.02em}
+.rep-muro .rep-fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.rep-muro .rep-cartela{width:auto}
+.rep-obras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 28px;margin-top:56px}
+.rep-obras .rep-cartela{width:290px;max-width:100%}
+.rep-obra-ancha{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px;align-items:end}
+.rep-obra-ancha .rep-cartela{margin:0}
+.rep-nota{margin-top:52px;font-size:16px!important}
+
+/* los otros siete */
+.rep-siete-cab{max-width:700px;margin-bottom:14px}
+.rep-siete-intro{margin-bottom:40px}
+.rep h2.rep-h2{font-size:40px;line-height:1.12;font-weight:900;letter-spacing:-.025em;text-wrap:balance}
+.rep-siete{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:44px 24px}
+.rep-siete li{grid-column:span 2}
+.rep-siete li:nth-child(1),.rep-siete li:nth-child(2),.rep-siete li:nth-child(6),.rep-siete li:nth-child(7){grid-column:span 3}
+.rep-siete img{aspect-ratio:3/2;object-fit:cover}
+.rep-siete h3{font-size:19px;font-weight:900;margin:14px 0 4px}
+.rep-siete h3 .font-jp{font-weight:400;font-size:15px;color:#555;margin-left:6px;white-space:nowrap}
+.rep-siete p{font-size:15px;line-height:1.6;color:#444}
+
+/* visita */
+.rep-visita{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:start}
+.rep-datos{border-top:3px solid #0a0a0a;margin-top:28px}
+.rep-datos>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:17px 0;border-bottom:1px solid #cfcfcf}
+.rep-datos dt{font-weight:900;font-size:16px}
+.rep-datos dd{font-size:16px;line-height:1.6;color:#262626}
+.rep-aviso{border:3px solid #0a0a0a;box-shadow:6px 6px 0 #e1352e;padding:24px 26px}
+.rep-aviso h3{font-size:21px;font-weight:900;margin-bottom:8px}
+.rep-aviso p{font-size:16px;line-height:1.65;color:#262626}
+.rep-enlaces{margin-top:32px;border-top:3px solid #0a0a0a}
+.rep-enlaces a{display:flex;justify-content:space-between;gap:16px;align-items:center;min-height:52px;padding:10px 0;border-bottom:1px solid #cfcfcf;color:#0a0a0a;font-weight:700;font-size:16px;text-decoration:none}
+.rep-enlaces a:hover{color:var(--azul)}
+
+/* cierre */
+.rep-como{background:#f5f5f5;border-top:3px solid #0a0a0a}
+.rep-como .rep-caja{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;padding-top:56px;padding-bottom:64px}
+.rep-como h2{font-size:24px;font-weight:900;margin-bottom:12px}
+.rep-como p{font-size:16px;line-height:1.7;color:#333}
+.rep-como p+p{margin-top:12px}
+.rep-como .rep-enlaces{margin-top:0}
+.rep-como a{color:#0a0a0a}
+
+/* lo que en el lienzo iba en atributos style */
+.rep-cartela .font-jp{display:inline;font-weight:400}
+.rep-cartela .rep-autor .font-jp{color:inherit;font-weight:700}
+.rep-dialogo-par{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.rep .rep-pegado-arriba{padding-top:0}
+.rep .rep-pegado-frase{padding-top:40px}
+.rep-linea{border-top:3px solid #0a0a0a}
+.rep figcaption.rep-credito{padding-top:12px}
+.rep-ventana img{aspect-ratio:16/9;object-fit:cover;object-position:50% 45%}
+.rep-ventana figcaption.rep-credito{padding-top:14px;padding-bottom:18px}
+.rep-fin{background:#0a0a0a;color:#fff}
+.rep-fin p{padding-top:14px;padding-bottom:14px;font-size:16px;line-height:1.6}
+
+@media (max-width:1120px){
+.rep-hero-foto{position:relative;inset:auto;height:400px}
+.rep-hero-foto img{object-position:72% 50%}
+.rep-hero-foto::after{background:linear-gradient(0deg,#100f0e 0%,rgba(16,15,14,0) 22%)}
+.rep-hero-in{min-height:0;padding-top:0;padding-bottom:36px;gap:26px}
+.rep-migas{display:none}
+.rep-hero .rep-cartela{position:static;width:100%}
+}
+@media (max-width:860px){
+.rep-caja{padding-left:18px;padding-right:18px}
+.rep-titular{gap:16px}
+.rep-titular h1{font-size:43px}
+.rep-dek{font-size:17px}
+.rep-ficha .rep-caja{padding:0}
+.rep-ficha dl{grid-template-columns:1fr 1fr}
+.rep-ficha dl>div,.rep-ficha dl>div:first-child{padding:15px 18px}
+.rep-ficha dl>div:nth-child(3){border-left:0}
+.rep-ficha dl>div:nth-child(n+3){border-top:3px solid #0a0a0a}
+.rep-ficha dd{font-size:17px}
+.rep-ficha small{font-size:13px}
+.rep-intro{padding-top:44px;padding-bottom:52px}
+.rep-prosa{font-size:17px;line-height:1.7;gap:18px}
+.rep-intro .rep-prosa p:first-child{font-size:20px}
+.rep-seccion{padding-top:56px;padding-bottom:60px}
+.rep-qa{grid-template-columns:minmax(0,1fr);gap:0}
+.rep-dialogo,.rep-visita,.rep-como .rep-caja{grid-template-columns:minmax(0,1fr);gap:40px}
+.rep-dialogo .rep-pegada{position:static}
+.rep-pregunta{margin-bottom:22px}
+.rep-pregunta h2{font-size:27px}
+.rep h2.rep-h2{font-size:30px}
+.rep-shitsurai{padding:20px 18px;gap:18px}
+.rep-shitsurai .font-jp{font-size:42px}
+.rep-sangre img{aspect-ratio:4/5;object-position:97% 50%}
+.rep-frase{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:30px;padding-bottom:44px}
+.rep-frase blockquote{font-size:25px}
+.rep-sala-cab{margin-top:56px;margin-bottom:24px}
+.rep-sala-cab h3{font-size:25px}
+.rep-muro .rep-fila,.rep-obras,.rep-obra-ancha{grid-template-columns:minmax(0,1fr)}
+.rep-obra-ancha{gap:0}
+.rep-obras{gap:36px;margin-top:36px}
+.rep-obras .rep-cartela{width:100%}
+.rep-siete{grid-template-columns:minmax(0,1fr);gap:34px}
+.rep-siete li:nth-child(n){grid-column:auto}
+.rep-datos>div{grid-template-columns:96px minmax(0,1fr);gap:14px}
+.rep-ventana img{aspect-ratio:4/5;object-position:86% 50%}
+}

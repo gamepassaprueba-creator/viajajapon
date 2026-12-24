@@ -73,7 +73,11 @@ export default function Page() {
           repartido por las guías de esta web.
         </p>
         <p>
-          Soy <strong className="text-fg">Sergio</strong>, tengo 35 años y vivo en Madrid.
+          Soy{" "}
+          <Link href="/sergio" className="font-bold text-primary underline underline-offset-2">
+            Sergio
+          </Link>
+          , tengo 35 años y vivo en Madrid.
           Aunque la vida no siempre me ha tratado de la mejor manera, siempre he intentado mirar al
           futuro con ilusión. Aquel viaje fue mi forma de devolverle a mi madre un
           poco de todo lo que ella me ha dado desde que nací. Esta web es la continuación: ayudar a que
@@ -135,16 +139,13 @@ export default function Page() {
       <JsonLd
         data={{
           "@context": "https://schema.org",
-          "@type": "ProfilePage",
-          mainEntity: {
-            "@type": "Person",
-            name: SITE.author.name,
-            url: `${SITE.url}/sobre-nosotros`,
-            homeLocation: { "@type": "Place", name: "Madrid, España" },
-            description:
-              "Autor de ViajaJapón. Viajó quince días por Japón con su madre en diciembre de 2025 y vuelca esa experiencia real en las guías de la web.",
-            knowsAbout: ["Viajes a Japón", "JR Pass", "Tokio", "Kioto", "planificación de viajes"],
-          },
+          "@type": "AboutPage",
+          url: `${SITE.url}/sobre-nosotros`,
+          name: "Sobre nosotros: la historia detrás de ViajaJapón",
+          inLanguage: "es-ES",
+          // La ficha de la persona (ProfilePage) está en /sergio.
+          author: { "@type": "Person", name: SITE.author.name, url: SITE.author.url },
+          publisher: { "@type": "Organization", name: SITE.name, url: SITE.url },
         }}
       />
     </article>

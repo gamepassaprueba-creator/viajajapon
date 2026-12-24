@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { getArticleSlugs } from "@/lib/content";
+import { getArticle, getArticleSlugs } from "@/lib/content";
 import { Article, articleMetadata } from "@/components/Article";
+import { Reportaje } from "@/components/Reportaje";
 
 const PILLAR = "cultura";
 
@@ -15,6 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const article = await getArticle(PILLAR, slug);
+  if (article?.meta.formato === "reportaje") return <Reportaje pillar={PILLAR} slug={slug} />;
   // El BreadcrumbList JSON-LD lo emite <Breadcrumbs> dentro de <Article>.
   return <Article pillar={PILLAR} slug={slug} />;
 }

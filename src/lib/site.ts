@@ -7,7 +7,10 @@ export const SITE = {
   locale: "es_ES",
   author: {
     name: "Sergio",
-    url: "https://viajajapon.com/sobre-nosotros",
+    url: "https://viajajapon.com/sergio",
+    href: "/sergio",
+    avatar: "/avatares/sergio-osaka.webp",
+    photo: "/images/propias/sergio-dotonbori.jpg",
   },
   social: {
     pinterest: "https://www.pinterest.com/viajajapon/",

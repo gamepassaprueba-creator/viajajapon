@@ -16,6 +16,8 @@ export interface ArticleMeta {
   /** "En 30 segundos": 2-4 frases de respuesta rápida bajo el título (CTR, AEO y asistentes de IA). */
   resumen?: string[];
   draft?: boolean;
+  /** "reportaje": pieza especial con diseño propio (src/components/Reportaje.tsx), sin anuncios ni afiliados. */
+  formato?: "reportaje";
   readingMinutes?: number;
   /** Posición editorial en el listado de su pilar (1 = primero). Sin él, va después, por fecha. */
   orden?: number;
