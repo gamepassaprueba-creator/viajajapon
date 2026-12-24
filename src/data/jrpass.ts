@@ -13,7 +13,7 @@
 //    Shin-Osaka–Hiroshima ¥11.210 y Tokio–Kioto ¥700 más.
 
 export const DATA_UPDATED = "2026-11-15";
-export const DEFAULT_FX = 185; // ¥ por € (referencia BCE; el valor real lo da la página viva del yen)
+export const DEFAULT_FX = 173; // ¥ por € (BCE, 17 al 23-dic-2026: 172,65-173,05; si cambia, revisar también los euros de las guías; el valor real lo da la página viva del yen)
 
 /** Pase nacional ordinario, precio en yen por tramo de días. */
 export const NATIONAL_PASS = [

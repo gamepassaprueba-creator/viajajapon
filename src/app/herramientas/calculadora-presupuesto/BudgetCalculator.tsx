@@ -28,9 +28,9 @@ const eur = (n: number) => `${miles(n)} €`;
 const DAY_CHIPS = [7, 10, 15, 21];
 const PROFILES = Object.keys(PROFILE_LABEL) as Profile[];
 const PROFILE_HINT: Record<Profile, { desc: string; day: string }> = {
-  mochilero: { desc: "Hostel, konbini, metro", day: "≈ 40 €/día" },
-  medio: { desc: "Hotel sencillo, mezcla", day: "≈ 95 €/día" },
-  comodo: { desc: "Hotel céntrico, restaurantes", day: "≈ 215 €/día" },
+  mochilero: { desc: "Hostel, konbini, metro", day: "≈ 43 €/día" },
+  medio: { desc: "Hotel sencillo, mezcla", day: "≈ 100 €/día" },
+  comodo: { desc: "Hotel céntrico, restaurantes", day: "≈ 230 €/día" },
 };
 const SEASONS = Object.keys(SEASON_LABEL) as Season[];
 const ROUTE_KEYS = Object.keys(ROUTES) as Route[];
@@ -210,7 +210,7 @@ export function BudgetCalculator() {
             <VuelosLineaCalculadora vueloEur={eur(r.lines.find((l) => l.key === "vuelo")!.eur)} />
           )}
           <p className="text-xs text-fg-muted">
-            Estimación para 2027 a ¥185/€. El alojamiento es lo que más cambia con la fecha: compruébalo para tus días.
+            Estimación para 2027 a ¥173/€. El alojamiento es lo que más cambia con la fecha: compruébalo para tus días.
           </p>
         </div>
 
