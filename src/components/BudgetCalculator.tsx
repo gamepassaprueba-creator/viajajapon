@@ -7,7 +7,7 @@ import { BUDGET_PER_DAY, DEFAULT_FX, PROFILE_LABEL, type Profile } from "@/data/
 /**
  * Mini calculadora incrustada en la guía «Cuánto cuesta viajar a Japón»: gasto en destino según días
  * y estilo. Usa los mismos datos que la tabla de la guía y que la calculadora completa
- * (/herramientas/calculadora-presupuesto): BUDGET_PER_DAY a ¥185/€ (40/95/215 €/día). Antes usaba
+ * (/herramientas/calculadora-presupuesto): BUDGET_PER_DAY a ¥173/€ (43/100/230 €/día). Antes usaba
  * cifras propias (¥10.000/20.000/40.000 al día a ¥165/€) que contradecían la tabla de la misma guía.
  */
 
@@ -81,7 +81,7 @@ export function BudgetCalculator() {
             <span className="nums text-lg font-bold text-[#555]">(≈ ¥{miles(totalYen)})</span>
           </div>
           <p className="mt-3 text-[11px] leading-relaxed text-[#555]">
-            Cálculo orientativo a ¥185/€, con las mismas cifras de la tabla de esta guía. No incluye vuelos, shinkansen, JR Pass ni seguro.
+            Cálculo orientativo a ¥173/€, con las mismas cifras de la tabla de esta guía. No incluye vuelos, shinkansen, JR Pass ni seguro.
           </p>
           <Link href={full} className="btn-primary mt-4 inline-flex text-sm">
             Calcular con ruta, temporada y vuelo <span aria-hidden="true">→</span>

@@ -18,11 +18,11 @@ export const metadata: Metadata = withSocial("/herramientas/calculadora-presupue
 const FAQS = [
   {
     q: "¿Cuánto cuesta un viaje a Japón de 10 días?",
-    a: "Con un estilo de punto medio, dos personas compartiendo habitación y la ruta Tokio-Kioto-Osaka, unos 1.100 € por persona en destino más el vuelo: alrededor de 2.000 € por persona con un vuelo de 850 € desde España. En temporada de cerezos o de otoño el alojamiento casi se duplica.",
+    a: "Con un estilo de punto medio, dos personas compartiendo habitación y la ruta Tokio-Kioto-Osaka, unos 1.200 € por persona en destino más el vuelo: alrededor de 2.100 € por persona con un vuelo de 850 € desde España. En temporada de cerezos o de otoño el alojamiento casi se duplica.",
   },
   {
     q: "¿De dónde salen las cifras?",
-    a: "Del gasto diario por estilo de nuestra guía de cuánto cuesta viajar a Japón (40, 95 y 215 € por persona y día), de las tarifas oficiales del shinkansen con asiento reservado y de nuestras consultas de precios en Booking de octubre de 2026 para ajustar la temporada.",
+    a: "Del gasto diario por estilo de nuestra guía de cuánto cuesta viajar a Japón (43, 100 y 230 € por persona y día), de las tarifas oficiales del shinkansen con asiento reservado y de nuestras consultas de precios en Booking de octubre de 2026 para ajustar la temporada.",
   },
   {
     q: "¿Incluye el JR Pass?",

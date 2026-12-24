@@ -97,7 +97,7 @@ export default async function Home() {
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <Link href="/logistica/cuanto-cuesta-viajar-japon" className="flex flex-col gap-1 border-[2px] border-[#0a0a0a] p-3.5 hover:bg-[#f5f5f5]">
                   <span className="text-[15px] font-bold text-[#0a0a0a]">2 · ¿Cuánto cuesta?</span>
-                  <span className="text-[13px] text-fg-muted">De 40 a 215 € al día en destino</span>
+                  <span className="text-[13px] text-fg-muted">De 43 a 230 € al día en destino</span>
                 </Link>
                 <Link href="/herramientas/jr-pass-calculadora" className="flex flex-col gap-1 border-[2px] border-[#0a0a0a] bg-[#d32f2f] p-3.5 text-white hover:bg-[#b71c1c]">
                   <span className="text-[15px] font-black">3 · ¿Me compensa el JR Pass?</span>
