@@ -12,6 +12,8 @@ export const SITE = {
     avatar: "/avatares/sergio-osaka.webp",
     photo: "/images/propias/sergio-dotonbori.jpg",
   },
+  /** Firma de las piezas que no son experiencia propia de Sergio (frontmatter `firma: "redaccion"`). */
+  redaccion: { name: "Redacción de ViajaJapón", href: "/sobre-nosotros" },
   social: {
     pinterest: "https://www.pinterest.com/viajajapon/",
   },

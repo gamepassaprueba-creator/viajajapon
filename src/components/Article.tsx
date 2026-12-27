@@ -110,6 +110,13 @@ export async function articleMetadata(
           creator: meta.autorInvitado.nombre,
         }
       : {}),
+    // Piezas firmadas por la redacción: ídem.
+    ...(meta.firma === "redaccion"
+      ? {
+          authors: [{ name: SITE.redaccion.name, url: `${SITE.url}${SITE.redaccion.href}` }],
+          creator: SITE.redaccion.name,
+        }
+      : {}),
     // Borradores: visibles en la URL para previsualizar, pero NO indexables (puerta humana).
     ...(meta.draft ? { robots: { index: false, follow: false } } : {}),
   };

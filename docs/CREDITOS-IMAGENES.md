@@ -344,3 +344,15 @@ o en material promocional. Los textos alternativos y las medidas están en `src/
 | tanada-almanac-torso-february.jpg |
 | yamaguchi-aeropuerto-narita.jpg |
 | yamamoto-fotografias.jpg |
+
+## Reportaje de Coria del Río
+
+En `public/images/coria-del-rio/`, solo para `/cultura/coria-del-rio-japon`. Las tres fotos llevan autor, licencia y año a la vista en
+la página, y los recortes se comparten con la misma licencia. Los enlaces a Commons están en `src/data/coria-del-rio.ts`.
+
+| Archivo | Tema | Autor | Licencia | Origen (título en Commons) |
+| --- | --- | --- | --- | --- |
+| hero-monumento-rio.jpg | Torii y estatua de Hasekura junto al río (2014) | CarlosVdeHabsburgo | CC BY-SA 4.0 | Monumento a Hasekura Tsunenaga 1.JPG (recorte) |
+| cerezo-naruhito.jpg | Cerezo plantado por Naruhito (2014) | CarlosVdeHabsburgo | CC BY-SA 4.0 | Monumento a Hasekura Tsunenaga 5.jpg (recorte) |
+| estatua-hasekura.jpg | Estatua de Hasekura (2009) | Yifricc | CC BY-SA 3.0 | Arco Torii y estatua de Hasekura Tsunenaga.jpg (recorte) |
+| grabado-1615.jpg | Grabado de Hasekura, Raphaël Sadeler II (1615) | Rijksmuseum | Dominio público | Hasekura Tsunenaga Portrait by Raphael Sadeler II 1615.png |
