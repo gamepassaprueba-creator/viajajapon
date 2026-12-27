@@ -16,11 +16,13 @@ const COLS = [
       { label: "Todas las herramientas", href: "/herramientas" },
       { label: "Cuánto cuesta viajar a Japón", href: "/logistica/cuanto-cuesta-viajar-japon" },
       { label: "Mejor época para viajar", href: "/logistica/mejor-epoca-viajar-japon" },
+      { label: "Vuelos a Japón desde España", href: "/logistica/vuelos-a-japon-desde-espana" },
     ],
   },
   {
     title: "Destinos",
     links: [
+      { label: "Qué ver en Japón", href: "/destinos/que-ver-en-japon" },
       { label: "Dónde dormir en Tokio", href: "/destinos/donde-dormir-en-tokio" },
       { label: "Dónde dormir en Kioto", href: "/destinos/donde-dormir-en-kioto" },
       { label: "Dónde dormir en Osaka", href: "/destinos/donde-dormir-en-osaka" },
@@ -37,6 +39,9 @@ const COLS = [
       { label: "Gastronomía", href: "/gastronomia" },
       { label: "Cómo pagar en Japón", href: "/logistica/como-pagar-en-japon" },
       { label: "Cambio del yen", href: "/cambio-yen-euro" },
+      { label: "Sakura 2027: cuándo florecen", href: "/logistica/sakura-japon" },
+      { label: "eSIM para Japón", href: "/logistica/esim-japon" },
+      { label: "Aduanas al volver de Japón", href: "/logistica/aduanas-volver-de-japon" },
       { label: "Consejos prácticos", href: "/logistica" },
     ],
   },

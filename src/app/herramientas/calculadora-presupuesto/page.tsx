@@ -7,6 +7,7 @@ import { faqLd } from "@/lib/jsonld";
 import { Anuncio } from "@/components/Anuncio";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { SITE } from "@/lib/site";
+import { affiliateUrl, isMonetized, type PartnerKey } from "@/lib/affiliates";
 
 export const metadata: Metadata = withSocial("/herramientas/calculadora-presupuesto", {
   title: { absolute: "Calculadora de presupuesto para Japón 2027 (en euros)" },
@@ -34,7 +35,23 @@ const FAQS = [
   },
 ];
 
+function enlace(partner: PartnerKey, destino?: string) {
+  return { href: affiliateUrl(partner, destino), partner, monetized: isMonetized(partner, destino) };
+}
+
 export default function Page() {
+  // Se resuelve en el servidor: el navegador recibe la URL y si paga, nunca nombres de variables.
+  const aff = {
+    hoteles: {
+      tokio: enlace("tripcom", "tokio"),
+      kioto: enlace("tripcom", "kioto"),
+      osaka: enlace("tripcom", "osaka"),
+      hiroshima: enlace("tripcom", "hiroshima"),
+    },
+    seguro: enlace("iati"),
+    esim: enlace("tripcom", "esim-japon"),
+  };
+
   return (
     <article className="mx-auto max-w-7xl px-4 py-12">
       <Breadcrumbs
@@ -53,7 +70,7 @@ export default function Page() {
         </p>
       </header>
 
-      <BudgetCalculator />
+      <BudgetCalculator aff={aff} />
 
       <section className="mt-12 max-w-3xl">
         <h2 className="text-2xl font-bold">Cómo calculamos</h2>

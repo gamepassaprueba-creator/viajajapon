@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { withPageId } from "@/lib/affiliate-page-id";
 import { trackEvent } from "@/lib/analytics";
 
 interface TrackedAffiliateLinkProps {
@@ -24,6 +26,7 @@ export function TrackedAffiliateLink({
   ctaVariant = "default",
   destination,
 }: TrackedAffiliateLinkProps) {
+  const ruta = usePathname() ?? "/";
   const onClick = () => {
     const pathname = window.location.pathname;
     const contentSlug = pathname.split("/").filter(Boolean).at(-1) || "home";
@@ -43,7 +46,7 @@ export function TrackedAffiliateLink({
 
   return (
     <a
-      href={href}
+      href={monetized ? withPageId(href, ruta) : href}
       rel={monetized ? "sponsored nofollow noopener noreferrer" : "noopener noreferrer"}
       target="_blank"
       className={className}

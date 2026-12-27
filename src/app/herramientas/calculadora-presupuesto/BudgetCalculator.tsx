@@ -14,6 +14,7 @@ import {
   type Season,
 } from "@/data/presupuesto";
 import { NewsletterForm, NewsletterGate } from "@/components/NewsletterForm";
+import { TrackedAffiliateLink } from "@/components/TrackedAffiliateLink";
 import { trackEvent } from "@/lib/analytics";
 
 /**
@@ -61,7 +62,41 @@ function fromParams(p: URLSearchParams): BudgetInput {
 const chip = (on: boolean) =>
   `min-h-11 border-[2px] border-[#0a0a0a] px-3.5 text-sm font-bold ${on ? "bg-[#0a0a0a] text-white" : "bg-white text-[#0a0a0a] hover:bg-[#f5f5f5]"}`;
 
-export function BudgetCalculator() {
+interface EnlaceAfiliado {
+  href: string;
+  partner: string;
+  monetized: boolean;
+}
+
+type Ciudad = "tokio" | "kioto" | "osaka" | "hiroshima";
+
+export interface BudgetAffiliates {
+  hoteles: Record<Ciudad, EnlaceAfiliado>;
+  seguro: EnlaceAfiliado;
+  esim: EnlaceAfiliado;
+}
+
+const CIUDAD_LABEL: Record<Ciudad, string> = { tokio: "Tokio", kioto: "Kioto", osaka: "Osaka", hiroshima: "Hiroshima" };
+/** Ciudades donde se duerme en cada ruta. Con una sola ciudad no sabemos cuál es: se ofrecen las tres grandes. */
+const CIUDADES: Record<Route, Ciudad[]> = {
+  una: ["tokio", "kioto", "osaka"],
+  clasica: ["tokio", "kioto", "osaka"],
+  hiroshima: ["tokio", "kioto", "osaka", "hiroshima"],
+};
+
+/** El itinerario publicado que más se acerca a los días elegidos. */
+function itinerarioPara(days: number): { href: string; label: string } {
+  if (days <= 8) return { href: "/itinerarios/itinerario-japon-7-dias", label: "7 días" };
+  if (days <= 12) return { href: "/itinerarios/itinerario-japon-10-dias", label: "10 días" };
+  if (days <= 17) return { href: "/itinerarios/itinerario-japon-15-dias", label: "15 días" };
+  if (days <= 25) return { href: "/itinerarios/itinerario-japon-3-semanas", label: "3 semanas" };
+  return { href: "/itinerarios/itinerario-japon-1-mes", label: "1 mes" };
+}
+
+const ENLACE_COMPRA =
+  "inline-flex min-h-11 items-center justify-between gap-2 border-[2px] border-[#0a0a0a] bg-white px-3.5 text-sm font-bold text-[#0a0a0a] hover:bg-[#0a0a0a] hover:text-white";
+
+export function BudgetCalculator({ aff }: { aff: BudgetAffiliates }) {
   const [s, setS] = useState<BudgetInput>(DEFAULTS);
   const ready = useRef(false);
   const tracked = useRef(false);
@@ -80,6 +115,9 @@ export function BudgetCalculator() {
 
   const r = useMemo(() => computeBudget(s), [s]);
   const max = Math.max(...r.lines.map((l) => l.eur), 1);
+  const importe = (key: string) => eur(r.lines.find((l) => l.key === key)?.eur ?? 0);
+  const itinerario = itinerarioPara(s.days);
+  const hayComision = [...Object.values(aff.hoteles), aff.seguro, aff.esim].some((a) => a.monetized);
 
   function set<K extends keyof BudgetInput>(k: K, v: BudgetInput[K]) {
     setS((prev) => ({ ...prev, [k]: v }));
@@ -173,7 +211,9 @@ export function BudgetCalculator() {
               />
               <span className="font-bold">€</span>
             </label>
-            <span className="text-xs text-fg-muted">Desde España, 600-1.100 €. Desde Latinoamérica, pon tu precio (o 0 si ya lo tienes).</span>
+            <span className="text-xs text-fg-muted">Desde España, 600-1.100 €. Desde Latinoamérica, pon tu precio (o 0 si ya lo tienes).{" "}
+              <Link href="/logistica/vuelos-a-japon-desde-espana" className="text-primary underline underline-offset-2">Cómo encontrar un buen precio</Link>
+            </span>
           </div>
         </fieldset>
       </form>
@@ -214,7 +254,50 @@ export function BudgetCalculator() {
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="flex flex-col gap-4 border-[2px] border-[#0a0a0a] bg-white p-4 sm:p-5">
+          <p className="kicker text-[#555]">Tu siguiente paso</p>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm leading-relaxed">
+              <b>Alojamiento: {importe("alojamiento")} por persona.</b>{" "}
+              <span className="text-fg-muted">Mira precios reales para tus fechas en Trip.com:</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {CIUDADES[s.route].map((c) => (
+                <TrackedAffiliateLink
+                  key={c}
+                  {...aff.hoteles[c]}
+                  label={`Hoteles en ${CIUDAD_LABEL[c]}`}
+                  placement="budget_next_step"
+                  ctaVariant={s.profile}
+                  destination={c}
+                  className={ENLACE_COMPRA}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm leading-relaxed">
+              <b>eSIM y seguro: {importe("fijos")} por persona.</b>{" "}
+              <span className="text-fg-muted">Dos gastos pequeños que conviene dejar resueltos antes de volar.</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <TrackedAffiliateLink {...aff.seguro} label="Calcular el seguro en IATI" placement="budget_next_step" ctaVariant={s.profile} className={ENLACE_COMPRA} />
+              <TrackedAffiliateLink {...aff.esim} label="Ver la eSIM en Trip.com" placement="budget_next_step" ctaVariant={s.profile} destination="esim-japon" className={ENLACE_COMPRA} />
+            </div>
+          </div>
+          {hayComision && (
+            <p className="text-xs text-fg-muted">
+              Enlaces de afiliado: si reservas a través de ellos podemos recibir una comisión, sin coste extra para ti.
+            </p>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href={itinerario.href} className="flex flex-col gap-1.5 border-[2px] border-[#0a0a0a] p-3.5 hover:bg-[#f5f5f5]">
+            <b>Itinerario de {itinerario.label}</b>
+            <span className="text-[13px] text-fg-muted">El que más se acerca a tus {s.days} días, con la ruta día a día</span>
+            <span className="mt-auto font-bold text-primary">Ver la ruta →</span>
+          </Link>
           <Link href="/destinos/alojamiento-en-japon" className="flex flex-col gap-1.5 border-[2px] border-[#0a0a0a] p-3.5 hover:bg-[#f5f5f5]">
             <b>Ver alojamiento</b>
             <span className="text-[13px] text-fg-muted">Precios por noche y dónde dormir en cada ciudad</span>
