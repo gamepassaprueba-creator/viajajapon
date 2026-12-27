@@ -7,8 +7,9 @@ import { ADS_ENABLED } from "@/lib/ads";
  *
  * Objetivo: que el lector europeo vea UN solo aviso. Si el mensaje de Google ya recoge el
  * permiso de analítica (modo de consentimiento activado en el panel), esa respuesta manda y
- * nuestro banner no sale. En el resto de casos (fuera de Europa, bloqueador de anuncios, fallo
- * de red o modo de consentimiento sin activar) decide nuestro banner, como hasta ahora.
+ * nuestro banner no sale. Tampoco sale si el lector rechaza las cookies en el mensaje de Google.
+ * En el resto de casos (fuera de Europa, bloqueador de anuncios, fallo de red o modo de
+ * consentimiento sin activar) decide nuestro banner, como hasta ahora.
  *
  * API: https://developers.google.com/funding-choices/fc-api-docs
  */
@@ -19,7 +20,10 @@ type ConsentWindow = Window & {
   googlefc?: {
     callbackQueue?: unknown[];
     showRevocationMessage?: () => void;
-    getGoogleConsentModeValues?: () => { analyticsStoragePurposeConsentStatus?: number };
+    getGoogleConsentModeValues?: () => {
+      adStoragePurposeConsentStatus?: number;
+      analyticsStoragePurposeConsentStatus?: number;
+    };
   };
   __tcfapi?: (cmd: string, version: number, cb: (data: TcData, ok: boolean) => void) => void;
 };
@@ -62,8 +66,15 @@ function leerRespuesta(w: ConsentWindow) {
   w.googlefc?.callbackQueue?.push({
     CONSENT_MODE_DATA_READY: () => {
       window.clearTimeout(fallback);
-      const estado = w.googlefc?.getGoogleConsentModeValues?.().analyticsStoragePurposeConsentStatus;
+      const valores = w.googlefc?.getGoogleConsentModeValues?.();
+      const estado = valores?.analyticsStoragePurposeConsentStatus;
       if (estado !== GRANTED && estado !== DENIED) {
+        // Sin «fines analíticos» activado en AdSense, Google no dice nada de la analítica. Si el
+        // lector ha rechazado las cookies, no se le vuelve a preguntar: cuenta como un no. Una
+        // decisión anterior sobre la analítica se respeta. Aceptar los anuncios no es aceptarla.
+        if (valores?.adStoragePurposeConsentStatus === DENIED && !readAnalyticsConsent()) {
+          setAnalyticsConsent("rejected");
+        }
         pasarAlBannerPropio();
         return;
       }
