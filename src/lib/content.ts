@@ -18,6 +18,8 @@ export interface ArticleMeta {
   draft?: boolean;
   /** "reportaje": pieza especial con diseño propio (src/components/Reportaje.tsx), sin anuncios ni afiliados. */
   formato?: "reportaje";
+  /** "redaccion": firma la redacción en vez de Sergio (metadatos, JSON-LD y feed). */
+  firma?: "redaccion";
   readingMinutes?: number;
   /** Posición editorial en el listado de su pilar (1 = primero). Sin él, va después, por fecha. */
   orden?: number;

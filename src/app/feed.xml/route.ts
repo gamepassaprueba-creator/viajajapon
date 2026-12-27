@@ -36,7 +36,7 @@ ${items
       <link>${SITE.url}${it.path}</link>
       <guid isPermaLink="true">${SITE.url}${it.path}</guid>
       <pubDate>${new Date(it.dateModified).toUTCString()}</pubDate>
-      <dc:creator>${esc(SITE.author.name)}</dc:creator>
+      <dc:creator>${esc(it.firma === "redaccion" ? SITE.redaccion.name : SITE.author.name)}</dc:creator>
       <description>${esc(it.excerpt || it.description)}</description>
     </item>`,
   )
