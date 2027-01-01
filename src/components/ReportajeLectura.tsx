@@ -29,9 +29,6 @@ export async function ReportajeLectura({ pillar, slug }: { pillar: string; slug:
   return (
     <article className="rep rep-lectura" data-libro={libro}>
       <header className="rep-hero">
-        <div className="rep-hero-foto">
-          <Image src={b.foto} alt={`Fotografía del ejemplar de ${b.titulo} recibido de Satori Ediciones`} fill preload sizes="(max-width: 860px) 100vw, 50vw" />
-        </div>
         <div className="rep-caja rep-hero-in">
           <div className="rep-migas">
             <Breadcrumbs variant="onDark" items={[
@@ -44,8 +41,23 @@ export async function ReportajeLectura({ pillar, slug }: { pillar: string; slug:
             <p className="rep-mono">{meta.kicker}</p>
             <h1>{meta.title}</h1>
             <p className="rep-dek">{meta.excerpt}</p>
-            <p className="rep-firma">Por <Link href={SITE.author.href}>{SITE.author.name}, de {SITE.name}</Link> · {FECHA.format(new Date(meta.datePublished))}<br />Foto del ejemplar: ViajaJapón · Edición de Satori</p>
+            <p className="rep-firma">Por <Link href={SITE.author.href}>{SITE.author.name}, de {SITE.name}</Link> · {FECHA.format(new Date(meta.datePublished))}</p>
           </div>
+          <figure className="rep-lectura-media">
+            {libro === "noche" ? (
+              <>
+                <div className="rep-lectura-arte">
+                  <Image src="/images/satori/diario-nocturno-cubierta.jpg" alt="Ilustración de dos mujeres caminando por una calle nocturna de Tokio entre farolillos y neones" fill preload sizes="(max-width: 860px) 92vw, (max-width: 1560px) 55vw, 880px" />
+                </div>
+                <figcaption className="rep-lectura-credito">Ilustración de Enrica Zaggia · detalle de la cubierta de Diario nocturno de Tokio, Satori Ediciones</figcaption>
+              </>
+            ) : (
+              <>
+                <Image src={b.foto} alt={`Fotografía del ejemplar de ${b.titulo} recibido de Satori Ediciones`} width={720} height={960} preload sizes="(max-width: 860px) 78vw, 440px" className="rep-lectura-fotolibro" />
+                <figcaption className="rep-lectura-credito">Foto del ejemplar: ViajaJapón · Edición de Satori</figcaption>
+              </>
+            )}
+          </figure>
           <p className="rep-mono rep-lectura-edicion">Biblioteca ViajaJapón · Lecturas de Japón · {b.numero}</p>
         </div>
       </header>
