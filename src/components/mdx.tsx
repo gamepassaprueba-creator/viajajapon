@@ -754,8 +754,8 @@ export function BookFeature({
       </div>
       <div className="grid items-center sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)]">
         <figure className="flex flex-col items-center p-5 sm:border-r-[3px] sm:border-[#0a0a0a] sm:p-6" style={{ backgroundColor: b.fondo }}>
-          <Image src={b.foto} alt={`Fotografía propia del ejemplar de ${b.titulo}, publicado por Satori Ediciones`} width={720} height={960} sizes="(max-width: 640px) 78vw, 260px" className="h-auto w-full max-w-[260px] border border-black/15 object-contain shadow-xl" />
-          <figcaption className="mt-3 text-center text-xs text-[#333]">Ejemplar recibido · Foto de ViajaJapón</figcaption>
+          <Image src={b.foto} alt={`Ejemplar de ${b.titulo} facilitado por Satori Ediciones y fotografiado por ViajaJapón`} width={720} height={960} sizes="(max-width: 640px) 78vw, 260px" className="h-auto w-full max-w-[260px] border border-black/15 object-contain shadow-xl" />
+          <figcaption className="mt-3 text-center text-xs text-[#333]">Ejemplar facilitado por Satori Ediciones · Fotografía de ViajaJapón</figcaption>
         </figure>
         <div className="min-w-0 px-5 py-5 sm:px-7 sm:py-7">
           <p className="font-mono text-[11px] font-black uppercase tracking-wide" style={{color:b.color}}>{b.tema}</p>
