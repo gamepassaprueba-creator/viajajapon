@@ -23,3 +23,8 @@ Opcionales más adelante: Heymondo (seguro), Revolut (tarjeta), un revendedor de
 
 **Qué no hacer:** no compres desde tus propios enlaces (casi todos los programas lo prohíben) y no
 pongas enlaces de afiliado en sitios que no sean viajajapon.com sin leer sus condiciones.
+
+
+## Lecturas y recomendaciones de libros
+
+En cada reportaje que nace de un libro, el título en su primera mención dentro del texto debe enlazar a la ficha de compra: usa `<BookInlineLink libro="..." />` (Amazon afiliado si está verificado y configurado; si todavía no lo está, ficha de la editorial). La tarjeta al final y las recomendaciones en las guías reutilizan el mismo registro: primero Amazon, después la editorial, con identificación de afiliación próxima al enlace y sin precios manuales caducables. Verifica destino, orden y render de ambos enlaces tanto en el reportaje como en la guía antes de publicar.
