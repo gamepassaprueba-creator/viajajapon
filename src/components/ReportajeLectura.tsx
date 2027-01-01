@@ -37,7 +37,7 @@ export async function ReportajeLectura({ pillar, slug }: { pillar: string; slug:
             <Breadcrumbs variant="onDark" items={[
               { name: "Inicio", href: "/" },
               { name: "Cultura", href: "/cultura" },
-              { name: "Biblioteca ViajaJapón", href: url },
+              { name: meta.title, href: url },
             ]} />
           </div>
           <div className="rep-titular">
