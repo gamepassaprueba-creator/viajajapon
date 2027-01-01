@@ -54,7 +54,7 @@ export async function ReportajeLectura({ pillar, slug }: { pillar: string; slug:
             ) : (
               <>
                 <Image src={b.foto} alt={`Fotografía del ejemplar de ${b.titulo} recibido de Satori Ediciones`} width={720} height={960} preload sizes="(max-width: 860px) 78vw, 440px" className="rep-lectura-fotolibro" />
-                <figcaption className="rep-lectura-credito">Foto del ejemplar: ViajaJapón · Edición de Satori</figcaption>
+                <figcaption className="rep-lectura-credito">Ejemplar facilitado por Satori Ediciones · Fotografía de ViajaJapón</figcaption>
               </>
             )}
           </figure>
