@@ -17,7 +17,9 @@ export interface ArticleMeta {
   resumen?: string[];
   draft?: boolean;
   /** "reportaje": pieza especial con diseño propio (src/components/Reportaje.tsx), sin anuncios ni afiliados. */
-  formato?: "reportaje";
+  formato?: "reportaje" | "lectura";
+  /** Reportaje de lectura de la Biblioteca ViajaJapón; no contiene anuncios. */
+  libroSatori?: "geek" | "noche";
   /** "redaccion": firma la redacción en vez de Sergio (metadatos, JSON-LD y feed). */
   firma?: "redaccion";
   readingMinutes?: number;

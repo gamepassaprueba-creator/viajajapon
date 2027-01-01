@@ -693,7 +693,73 @@ export function Acordeon({ items }: { items: AcordeonItem[] }) {
   );
 }
 
+
+/** Recomendación de lectura editorial: ejemplares facilitados, sin afiliación ni precios caducables. */
+export const LECTURAS_SATORI = {
+  geek: {
+    titulo: "Tokio, la guía geek",
+    autor: "Gianni Simone",
+    datos: "144 páginas · Ilustraciones en color",
+    tema: "Manga, videojuegos y cultura urbana",
+    descripcion: "Una guía ilustrada que recorre las escenas de la cultura geek tokiota, desde el coleccionismo a la moda y los espacios de encuentro. Ideal como inspiración antes del viaje; comprueba siempre la información práctica actual en las fuentes oficiales.",
+    foto: "/images/satori/tokio-guia-geek.webp",
+    url: "https://satoriediciones.com/libros/tokio-la-guia-geek/",
+    color: "#b91c1c",
+    fondo: "#fff1e8",
+    numero: "01",
+  },
+  noche: {
+    titulo: "Diario nocturno de Tokio",
+    autor: "Lena Varela y Claria",
+    datos: "128 páginas · Ilustraciones: Enrica Zaggia",
+    tema: "Crónica personal · Tokio underground",
+    descripcion: "Dos residentes extranjeras cuentan sus experiencias en ambientes nocturnos japoneses, con sus contrastes y contradicciones. Una lectura cultural y personal, no un directorio de locales ni una guía de actividades.",
+    foto: "/images/satori/diario-nocturno-tokio.webp",
+    url: "https://satoriediciones.com/libros/diario-nocturno-de-tokio/",
+    color: "#5b327b",
+    fondo: "#f5eef9",
+    numero: "02",
+  },
+} as const;
+
+export function BookFeature({
+  libro,
+  leer,
+}: {
+  libro: keyof typeof LECTURAS_SATORI;
+  leer?: string;
+}) {
+  const b = LECTURAS_SATORI[libro];
+  return (
+    <aside aria-label={`Lectura recomendada: ${b.titulo}`} className="my-9 overflow-hidden border-[3px] border-[#0a0a0a] bg-white shadow-[5px_5px_0_#0a0a0a]">
+      <div className="flex items-center justify-between gap-3 border-b-[3px] border-[#0a0a0a] bg-[#0a0a0a] px-4 py-3 text-white sm:px-6">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.17em] text-white">Biblioteca ViajaJapón</p>
+        <span className="font-mono text-xs font-black text-white/75">SATORI / {b.numero}</span>
+      </div>
+      <div className="grid items-center sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)]">
+        <figure className="flex flex-col items-center p-5 sm:border-r-[3px] sm:border-[#0a0a0a] sm:p-6" style={{ backgroundColor: b.fondo }}>
+          <Image src={b.foto} alt={`Fotografía propia del ejemplar de ${b.titulo}, publicado por Satori Ediciones`} width={720} height={960} sizes="(max-width: 640px) 78vw, 260px" className="h-auto w-full max-w-[260px] border border-black/15 object-contain shadow-xl" />
+          <figcaption className="mt-3 text-center text-xs text-[#333]">Ejemplar recibido · Foto de ViajaJapón</figcaption>
+        </figure>
+        <div className="min-w-0 px-5 py-5 sm:px-7 sm:py-7">
+          <p className="font-mono text-[11px] font-black uppercase tracking-wide" style={{color:b.color}}>{b.tema}</p>
+          <p className="mt-2 text-pretty text-2xl font-black leading-tight text-[#0a0a0a] sm:text-[30px]">{b.titulo}</p>
+          <p className="mt-2 text-sm font-bold text-[#333]">{b.autor}</p>
+          <p className="mt-1 text-xs text-[#555]">Satori Ediciones · {b.datos}</p>
+          <p className="mt-4 text-sm leading-relaxed text-[#333]">{b.descripcion}</p>
+          <a href={b.url} target="_blank" rel="nofollow noopener noreferrer" className="mt-5 inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0a0a0a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]" style={{backgroundColor:b.color,color:'#fff',textDecoration:'none'}}>
+            Ver libro en Satori <span aria-hidden="true">↗</span>
+          </a>
+          {leer && <Link href={leer} className="mt-4 block text-sm font-bold underline underline-offset-4 text-[#0a0a0a]">Leer nuestro reportaje →</Link>}
+        </div>
+      </div>
+      <p className="border-t border-[#0a0a0a] bg-[#f7f7f7] px-4 py-3 text-xs leading-relaxed text-[#333] sm:px-6">Transparencia editorial: ejemplar facilitado por Satori Ediciones. Recomendación de ViajaJapón; el enlace no es de afiliado.</p>
+    </aside>
+  );
+}
+
 export const mdxComponents = {
+  BookFeature,
   h2: ({ children, ...p }: ComponentProps<"h2">) => (
     <h2 id={slugify(headingText(children)) || undefined} className="mt-10 scroll-mt-24 text-2xl font-black text-[#0a0a0a]" {...p}>
       {children}
