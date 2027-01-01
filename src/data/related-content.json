@@ -82,5 +82,7 @@
   "logistica/ano-nuevo-japon": ["logistica/japon-en-diciembre", "logistica/japon-en-invierno", "cultura/festivales-de-japon", "destinos/que-ver-en-tokio", "logistica/shinkansen-tren-bala-japon", "logistica/compras-y-tax-free-japon", "logistica/reservas-japon-2026"],
   "logistica/japon-en-invierno": ["logistica/ano-nuevo-japon", "logistica/japon-en-diciembre", "logistica/sakura-japon", "destinos/takayama", "cultura/onsen-guia-practica", "logistica/que-llevar-maleta-japon"],
   "logistica/vivir-en-japon": ["logistica/visado-japon-2026", "destinos/alojamiento-en-japon", "logistica/cuanto-cuesta-viajar-japon", "logistica/seguro-viaje-japon", "logistica/idioma-japones-para-viajar", "logistica/como-pagar-en-japon"],
+  "cultura/tokio-friki-mas-alla-de-akihabara": ["cultura/japon-friki-guia-otaku", "cultura/japon-en-los-videojuegos", "cultura/lugares-reales-de-anime-en-japon", "destinos/que-ver-en-tokio"],
+  "cultura/tokio-vida-nocturna-underground": ["cultura/tokio-friki-mas-alla-de-akihabara", "cultura/japon-en-los-videojuegos", "cultura/japon-friki-guia-otaku", "destinos/que-ver-en-tokio", "logistica/es-seguro-viajar-japon"],
   "cultura/lugares-reales-de-anime-en-japon": ["cultura/japon-friki-guia-otaku", "cultura/japon-en-los-videojuegos", "destinos/que-ver-en-tokio", "destinos/kamakura", "destinos/que-ver-en-kioto", "destinos/takayama", "destinos/hakone"]
 }

@@ -176,3 +176,37 @@
 .rep-datos>div{grid-template-columns:96px minmax(0,1fr);gap:14px}
 .rep-ventana img{aspect-ratio:4/5;object-position:86% 50%}
 }
+
+/* Biblioteca ViajaJapón: misma retícula, cabecera y prosa editorial que el reportaje Park Hotel.
+   Todos los selectores nuevos están acotados; no cambian el reportaje existente. */
+.rep.rep-lectura .rep-hero-foto{inset:0 0 0 50%;background:#30243c}
+.rep.rep-lectura .rep-hero-foto img{object-fit:contain;object-position:center center}
+.rep.rep-lectura .rep-hero-foto::after{background:linear-gradient(90deg,rgba(16,15,14,.32),rgba(16,15,14,0) 20%)}
+.rep.rep-lectura .rep-hero-in{min-height:660px}
+.rep.rep-lectura .rep-titular{max-width:min(580px,47%);gap:20px}
+.rep.rep-lectura .rep-titular h1{font-size:clamp(44px,4.7vw,68px)}
+.rep-lectura-edicion{color:var(--crema);max-width:45%}
+.rep-lectura-body{padding-top:72px;padding-bottom:72px}
+.rep-lectura-body .rep-prosa{margin:0 auto;width:100%;max-width:760px}
+.rep-lectura-body .rep-prosa>p:first-child{font-size:24px;line-height:1.55;color:#0a0a0a}
+.rep-lectura-body .rep-prosa>h2{font-size:34px;line-height:1.17;letter-spacing:-.02em;color:#0a0a0a;border-top:3px solid #0a0a0a;padding-top:24px;margin-top:18px;text-wrap:balance}
+.rep-lectura-body .rep-prosa>h3{font-size:22px;line-height:1.3}
+.rep-lectura-body .rep-prosa>ul,.rep-lectura-body .rep-prosa>ol{list-style:revert;padding-left:1.5em}
+.rep-lectura-body .rep-prosa>ul li,.rep-lectura-body .rep-prosa>ol li{margin-bottom:.55em}
+.rep-lectura-body .rep-prosa>p{margin-top:0}
+.rep-lectura-body .rep-prosa>aside{width:100%;max-width:100%}
+.rep-lectura-body .rep-prosa strong{color:#0a0a0a}
+@media (max-width:1120px){
+  .rep.rep-lectura .rep-hero-foto{position:relative;inset:auto;height:400px}
+  .rep.rep-lectura .rep-hero-foto::after{background:linear-gradient(0deg,#100f0e 0%,rgba(16,15,14,0) 18%)}
+  .rep.rep-lectura .rep-hero-in{min-height:0;padding-top:0}
+  .rep.rep-lectura .rep-titular{max-width:720px}
+  .rep-lectura-edicion{max-width:none}
+}
+@media (max-width:860px){
+  .rep.rep-lectura .rep-hero-foto{height:310px}
+  .rep.rep-lectura .rep-titular h1{font-size:clamp(31px,8vw,43px)}
+  .rep-lectura-body{padding-top:42px;padding-bottom:48px}
+  .rep-lectura-body .rep-prosa>p:first-child{font-size:20px}
+  .rep-lectura-body .rep-prosa>h2{font-size:27px}
+}
