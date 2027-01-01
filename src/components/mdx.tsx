@@ -724,6 +724,20 @@ export const LECTURAS_SATORI = {
   },
 } as const;
 
+/** El título de una lectura enlaza en su primera mención, sin duplicar la URL ni el tracking de la tarjeta. */
+export function BookInlineLink({ libro }: { libro: keyof typeof LECTURAS_SATORI }) {
+  const b = LECTURAS_SATORI[libro];
+  const clase = "italic underline decoration-1 underline-offset-2 hover:decoration-2";
+  return b.amazon ? (
+    <>
+      <TrackedAffiliateLink href={b.amazon} partner="amazon" monetized={true} label={b.titulo} placement="satori_primera_mencion" destination={libro} ctaVariant="titulo_libro" className={`${clase} [&>span]:hidden`} />
+      <small className="text-[0.7em] text-fg-muted"> (enlace de afiliado)</small>
+    </>
+  ) : (
+    <a href={b.url} target="_blank" rel="nofollow noopener noreferrer" className={clase}>{b.titulo}</a>
+  );
+}
+
 export function BookFeature({
   libro,
   leer,
@@ -753,7 +767,7 @@ export function BookFeature({
             {b.amazon && (
               <TrackedAffiliateLink href={b.amazon} partner="amazon" monetized={true} label="Comprar en Amazon" placement="satori_lectura" destination={libro} ctaVariant="compra_libro" className="book-amazon-cta inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] bg-[#0a0a0a] px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-[#333] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]" />
             )}
-            <a href={b.url} target="_blank" rel="noopener noreferrer" className="book-satori-cta inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] bg-white px-4 py-2.5 text-sm font-bold text-[#0a0a0a] no-underline transition-colors hover:bg-[#f3f3f3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]">
+            <a href={b.url} target="_blank" rel="nofollow noopener noreferrer" className="book-satori-cta inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] bg-white px-4 py-2.5 text-sm font-bold text-[#0a0a0a] no-underline transition-colors hover:bg-[#f3f3f3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]">
               Ver libro en Satori <span aria-hidden="true">↗</span>
             </a>
           </div>
@@ -767,6 +781,7 @@ export function BookFeature({
 
 export const mdxComponents = {
   BookFeature,
+  BookInlineLink,
   h2: ({ children, ...p }: ComponentProps<"h2">) => (
     <h2 id={slugify(headingText(children)) || undefined} className="mt-10 scroll-mt-24 text-2xl font-black text-[#0a0a0a]" {...p}>
       {children}
