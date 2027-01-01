@@ -23,6 +23,9 @@ export default function Page() {
           solo enlazamos productos que usaríamos nosotros mismos.
         </p>
         <p>
+          En calidad de Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables. Identificamos junto a cada enlace de compra cuándo se trata de un enlace de afiliado.
+        </p>
+        <p>
           Mostramos anuncios de <strong>Google AdSense</strong>, siempre con la etiqueta «Publicidad».
           Los elige Google, no nosotros: que aparezca una marca en un anuncio no significa que la
           recomendemos, y ningún anunciante influye en lo que escribimos. En Europa te pedimos permiso
@@ -40,7 +43,7 @@ export default function Page() {
           (precios, tasas, normas) se contrastan con fuentes oficiales.
         </p>
 
-        <p className="text-xs text-fg-muted mt-8">Última actualización: 21 de diciembre de 2026.</p>
+        <p className="text-xs text-fg-muted mt-8">Última actualización: 1 de enero de 2027.</p>
       </div>
     </article>
   );

@@ -179,13 +179,33 @@
 
 /* Biblioteca ViajaJapón: misma retícula, cabecera y prosa editorial que el reportaje Park Hotel.
    Todos los selectores nuevos están acotados; no cambian el reportaje existente. */
-.rep.rep-lectura .rep-hero-foto{inset:0 0 0 50%;background:#30243c}
-.rep.rep-lectura .rep-hero-foto img{object-fit:contain;object-position:center center}
-.rep.rep-lectura .rep-hero-foto::after{background:linear-gradient(90deg,rgba(16,15,14,.32),rgba(16,15,14,0) 20%)}
-.rep.rep-lectura .rep-hero-in{min-height:660px}
-.rep.rep-lectura .rep-titular{max-width:min(580px,47%);gap:20px}
-.rep.rep-lectura .rep-titular h1{font-size:clamp(44px,4.7vw,68px)}
-.rep-lectura-edicion{color:var(--crema);max-width:45%}
+.rep.rep-lectura .rep-hero{
+  background:#100f0e;
+  background:radial-gradient(ellipse at 75% 48%,#36283a 0%,#211b25 26%,#100f0e 70%);
+}
+.rep.rep-lectura .rep-hero-in{
+  max-width:1512px;
+  min-height:0;
+  display:grid;
+  grid-template-columns:minmax(0,0.93fr) minmax(0,1.07fr);
+  grid-template-areas:"migas migas" "titular media" "edicion media";
+  align-items:center;
+  column-gap:clamp(28px,4vw,70px);
+  row-gap:26px;
+  padding:30px clamp(24px,4vw,60px) 44px;
+}
+.rep.rep-lectura .rep-migas{grid-area:migas;min-width:0}
+.rep.rep-lectura .rep-titular{grid-area:titular;max-width:none;min-width:0;gap:20px}
+.rep.rep-lectura .rep-titular h1{font-size:clamp(42px,4.4vw,68px);text-wrap:balance}
+.rep.rep-lectura .rep-dek{max-width:560px}
+.rep-lectura-edicion{grid-area:edicion;color:var(--crema);max-width:none;align-self:start}
+.rep-lectura-media{grid-area:media;min-width:0;width:100%;margin:0;display:grid;justify-items:center;gap:12px}
+.rep-lectura-media .rep-lectura-fotolibro{display:block;width:min(100%,410px);height:auto;object-fit:contain;box-shadow:0 22px 70px rgba(0,0,0,.4)}
+.rep-lectura-arte{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#1a141c;box-shadow:0 22px 70px rgba(0,0,0,.35)}
+.rep-lectura-arte img{object-fit:cover;object-position:center 78%;width:100%;height:100%}
+.rep-lectura-credito{font-size:12px;line-height:1.55;color:#d9d3c8;text-align:center;max-width:100%;text-wrap:pretty}
+.rep-lectura-body .rep-prosa .book-amazon-cta{color:#fff;text-decoration:none}
+.rep-lectura-body .rep-prosa .book-satori-cta{color:#0a0a0a;text-decoration:none}
 .rep-lectura-body{padding-top:72px;padding-bottom:72px}
 .rep-lectura-body .rep-prosa{margin:0 auto;width:100%;max-width:760px}
 .rep-lectura-body .rep-prosa>p:first-child{font-size:24px;line-height:1.55;color:#0a0a0a}
@@ -197,15 +217,15 @@
 .rep-lectura-body .rep-prosa>aside{width:100%;max-width:100%}
 .rep-lectura-body .rep-prosa strong{color:#0a0a0a}
 @media (max-width:1120px){
-  .rep.rep-lectura .rep-hero-foto{position:relative;inset:auto;height:400px}
-  .rep.rep-lectura .rep-hero-foto::after{background:linear-gradient(0deg,#100f0e 0%,rgba(16,15,14,0) 18%)}
-  .rep.rep-lectura .rep-hero-in{min-height:0;padding-top:0}
-  .rep.rep-lectura .rep-titular{max-width:720px}
-  .rep-lectura-edicion{max-width:none}
+  .rep.rep-lectura .rep-migas{display:none}
+  .rep.rep-lectura .rep-hero-in{grid-template-areas:"titular media" "edicion media";padding-top:36px}
+  .rep.rep-lectura .rep-titular h1{font-size:clamp(36px,4.6vw,52px)}
 }
 @media (max-width:860px){
-  .rep.rep-lectura .rep-hero-foto{height:310px}
-  .rep.rep-lectura .rep-titular h1{font-size:clamp(31px,8vw,43px)}
+  .rep.rep-lectura .rep-hero-in{grid-template-columns:minmax(0,1fr);grid-template-areas:"titular" "media" "edicion";gap:24px;padding:32px 18px}
+  .rep.rep-lectura .rep-titular h1{font-size:clamp(32px,8vw,46px)}
+  .rep-lectura-media .rep-lectura-fotolibro{width:min(72vw,330px)}
+  .rep-lectura-arte{width:100%}
   .rep-lectura-body{padding-top:42px;padding-bottom:48px}
   .rep-lectura-body .rep-prosa>p:first-child{font-size:20px}
   .rep-lectura-body .rep-prosa>h2{font-size:27px}

@@ -694,7 +694,7 @@ export function Acordeon({ items }: { items: AcordeonItem[] }) {
 }
 
 
-/** Recomendación de lectura editorial: ejemplares facilitados, sin afiliación ni precios caducables. */
+/** Recomendaciones de lectura: ejemplares facilitados; Amazon se indica solo con enlace de afiliado verificado. */
 export const LECTURAS_SATORI = {
   geek: {
     titulo: "Tokio, la guía geek",
@@ -704,6 +704,7 @@ export const LECTURAS_SATORI = {
     descripcion: "Una guía ilustrada que recorre las escenas de la cultura geek tokiota, desde el coleccionismo a la moda y los espacios de encuentro. Ideal como inspiración antes del viaje; comprueba siempre la información práctica actual en las fuentes oficiales.",
     foto: "/images/satori/tokio-guia-geek.webp",
     url: "https://satoriediciones.com/libros/tokio-la-guia-geek/",
+    amazon: null,
     color: "#b91c1c",
     fondo: "#fff1e8",
     numero: "01",
@@ -716,6 +717,7 @@ export const LECTURAS_SATORI = {
     descripcion: "Dos residentes extranjeras cuentan sus experiencias en ambientes nocturnos japoneses, con sus contrastes y contradicciones. Una lectura cultural y personal, no un directorio de locales ni una guía de actividades.",
     foto: "/images/satori/diario-nocturno-tokio.webp",
     url: "https://satoriediciones.com/libros/diario-nocturno-de-tokio/",
+    amazon: "https://link.amazon/B045dD9Rc",
     color: "#5b327b",
     fondo: "#f5eef9",
     numero: "02",
@@ -747,13 +749,18 @@ export function BookFeature({
           <p className="mt-2 text-sm font-bold text-[#333]">{b.autor}</p>
           <p className="mt-1 text-xs text-[#555]">Satori Ediciones · {b.datos}</p>
           <p className="mt-4 text-sm leading-relaxed text-[#333]">{b.descripcion}</p>
-          <a href={b.url} target="_blank" rel="nofollow noopener noreferrer" className="mt-5 inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0a0a0a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]" style={{backgroundColor:b.color,color:'#fff',textDecoration:'none'}}>
-            Ver libro en Satori <span aria-hidden="true">↗</span>
-          </a>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            {b.amazon && (
+              <TrackedAffiliateLink href={b.amazon} partner="amazon" monetized={true} label="Comprar en Amazon" placement="satori_lectura" destination={libro} ctaVariant="compra_libro" className="book-amazon-cta inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] bg-[#0a0a0a] px-4 py-2.5 text-sm font-bold text-white no-underline hover:bg-[#333] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]" />
+            )}
+            <a href={b.url} target="_blank" rel="noopener noreferrer" className="book-satori-cta inline-flex min-h-11 items-center gap-2 border-2 border-[#0a0a0a] bg-white px-4 py-2.5 text-sm font-bold text-[#0a0a0a] no-underline transition-colors hover:bg-[#f3f3f3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a]">
+              Ver libro en Satori <span aria-hidden="true">↗</span>
+            </a>
+          </div>
           {leer && <Link href={leer} className="mt-4 block text-sm font-bold underline underline-offset-4 text-[#0a0a0a]">Leer nuestro reportaje →</Link>}
         </div>
       </div>
-      <p className="border-t border-[#0a0a0a] bg-[#f7f7f7] px-4 py-3 text-xs leading-relaxed text-[#333] sm:px-6">Transparencia editorial: ejemplar facilitado por Satori Ediciones. Recomendación de ViajaJapón; el enlace no es de afiliado.</p>
+      <p className="border-t border-[#0a0a0a] bg-[#f7f7f7] px-4 py-3 text-xs leading-relaxed text-[#333] sm:px-6">Transparencia editorial: ejemplar facilitado por Satori Ediciones. {b.amazon ? "El enlace a Amazon es de afiliado; podemos recibir una comisión sin coste adicional para ti. El de Satori no es de afiliado." : "El enlace a Satori no es de afiliado."}</p>
     </aside>
   );
 }
